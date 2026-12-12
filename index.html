@@ -5,12 +5,23 @@
 <title>STAFF OS AI</title>
 <style>
 :root{--bg:#0b1020;--card:#141b33;--line:#243056;--tx:#e8ecff;--mu:#8e9ac4;--g:#2ee6a6;--o:#ffb454;--b:#4da3ff;--r:#ff5c7a;--p:#b38cff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding-bottom:76px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding-bottom:86px}
 header{position:sticky;top:0;background:#0b1020ee;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);z-index:5}
 h1{font-size:18px;margin:0;letter-spacing:.5px}h1 b{color:var(--g)}h2{font-size:17px;margin:18px 0 8px}
 main{padding:12px 14px;max-width:900px;margin:auto}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0e1530;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav{overflow-x:auto}nav button{flex:1 0 auto;min-width:76px;background:none;border:0;color:var(--mu);padding:12px 2px;font-size:12px}nav button.on{color:var(--g);font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;align-items:flex-end;background:#0e1530;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav button.nb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mu);padding:8px 2px 9px;font-size:11px;min-height:60px}nav button.nb.on{color:var(--g);font-weight:700}
+nav button.fab{flex:0 0 78px;position:relative;height:60px;background:none;border:0;padding:0;color:#052}
+nav button.fab span{position:absolute;left:50%;top:-26px;transform:translateX(-50%);width:60px;height:60px;border-radius:50%;background:var(--g);display:grid;place-items:center;border:5px solid var(--bg);box-shadow:0 6px 18px #2ee6a655}
+nav button.fab.on span{background:#fff}
+.hb{position:relative;width:44px;height:44px;flex:0 0 auto;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);display:grid;place-items:center;padding:0}
+.bdg{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--r);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.dov{position:fixed;inset:0;background:#000b;z-index:30;display:flex}
+.dr{width:78%;max-width:320px;height:100%;background:var(--card);border-right:1px solid var(--line);padding:14px 10px;overflow:auto;padding-top:max(14px,env(safe-area-inset-top))}
+.dr .dt{padding:6px 10px 14px;font-weight:700;font-size:18px}.dr .dt b{color:var(--g)}
+.dr button{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--tx);text-align:left;font-size:16px}
+.dr button.on{background:#10321f;color:var(--g);font-weight:700}
+.dr button .bdg{position:static;margin-left:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
 button.b,.b{background:var(--g);color:#052;border:0;border-radius:12px;padding:12px 14px;font-weight:700;font-size:15px;margin:3px 3px 3px 0}
 .b.o{background:var(--o)}.b.p{background:var(--p)}.b.r{background:var(--r);color:#fff}.b.x{background:#26335f;color:var(--tx)}.b.sm{padding:8px 11px;font-size:13px}
@@ -46,7 +57,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const dbp=new Promise(r=>{const q=indexedDB.open('staffos',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result)});
 const load=async()=>{const d=await dbp;return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get('s');q.onsuccess=()=>r(q.result)})};
 const save=async()=>{const d=await dbp;d.transaction('kv','readwrite').objectStore('kv').put(S,'s')};
-let S,me=null,tab='panel',selDay=today(),calM=today().slice(0,7),sel=null,f='all',q='',editId=null,lmode='login',pe=null,pm=today().slice(0,7),gb='none';
+let S,me=null,tab='panel',selDay=today(),calM=today().slice(0,7),sel=null,f='all',q='',editId=null,lmode='login',pe=null,pm=today().slice(0,7),gb='none',dr=0;
 const hash=async(p,s)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+p)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const can=r=>me&&(r==='w'?me.role!=='viewer':r==='a'?me.role==='admin':true);
 function log(act,det){S.audit.push({id:uid(),t:bk(),u:me?me.name:'sistem',act,det})}
@@ -113,8 +124,13 @@ function tick(){lockCheck();if(!me)return;checkAlerts();const n=P(bk());document
  else{el.textContent='⚠ aşıb +'+fs(rem);el.style.color='var(--r)';}})}
 // ---- views
 const NAV=[['panel','Panel'],['isci','İşçilər'],['gelm','Gəlməmə'],['tq','Təqvim'],['hes','Hesabat'],['bil','Bildiriş'],['ai','AI'],['sis','Sistem']];
-function render(){if(!me)return loginView();const nc=notifs().filter(x=>x[0]<2).length;let h=`<header><h1>STAFF <b>OS</b> AI</h1><span class="mu">${navigator.onLine?'🟢 online':'🟠 offline'} · ${esc(me.name)} ${S.sync.noLogin?'':'<button class="b x sm" onclick="logout()">Çıx</button>'}</span></header><main>`;
- h+=({panel,isci,gelm,tq,hes:hesab,bil,ai:aiView,sis,prof:profil}[tab])();h+=`</main><nav>${NAV.map(n=>`<button class="${tab===n[0]?'on':''}" onclick="tab='${n[0]}';render()">${n[1]}${n[0]==='bil'&&nc?' ('+nc+')':''}</button>`).join('')}</nav>`;A.innerHTML=h;
+const IC={panel:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',isci:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c3 0 5 2 5 5"/>',gelm:'<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M17 5l4 4M21 5l-4 4"/>',tq:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',hes:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',bil:'<path d="M6 17v-6a6 6 0 1 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>',ai:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.7 1.8 1.8.7-1.8.7L19 22l-.7-1.8-1.8-.7 1.8-.7z"/>',sis:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
+const ico=(n,z=22)=>`<svg viewBox="0 0 24 24" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const NB=id=>{const n=NAV.find(x=>x[0]===id);return `<button class="nb ${tab===id?'on':''}" aria-label="${n[1]}" onclick="tab='${id}';render()">${ico(id)}<span>${n[1]}</span></button>`};
+function render(){if(!me)return loginView();const nc=notifs().filter(x=>x[0]<2).length;let h=`<header><div style="display:flex;align-items:center;gap:10px"><button class="hb" aria-label="Menyu" onclick="dr=1;render()">${ico('menu')}${nc?'<i class="bdg" style="font-style:normal">'+nc+'</i>':''}</button><h1>STAFF <b>OS</b> AI</h1></div><span class="mu">${navigator.onLine?'🟢 online':'🟠 offline'} · ${esc(me.name)} ${S.sync.noLogin?'':'<button class="b x sm" onclick="logout()">Çıx</button>'}</span></header><main>`;
+ h+=({panel,isci,gelm,tq,hes:hesab,bil,ai:aiView,sis,prof:profil}[tab])();h+=`</main><nav>${NB('panel')}${NB('isci')}<button class="fab ${tab==='ai'?'on':''}" aria-label="AI" onclick="tab='ai';render()"><span>${ico('ai',28)}</span></button>${NB('gelm')}${NB('hes')}</nav>`;
+ if(dr)h+=`<div class="dov" onclick="dr=0;render()"><div class="dr" onclick="event.stopPropagation()"><div class="dt">STAFF <b>OS</b> AI</div>${NAV.map(n=>`<button class="${tab===n[0]?'on':''}" onclick="tab='${n[0]}';dr=0;render()">${ico(n[0],22)}${n[1]}${n[0]==='bil'&&nc?'<i class="bdg" style="font-style:normal">'+nc+'</i>':''}</button>`).join('')}</div></div>`;
+ A.innerHTML=h;
  const i=$('#q');if(i&&window.fq){i.focus();i.setSelectionRange(99,99);window.fq=0}tick()}
 function logout(){delete sessionStorage.sid;me=null;lmode='login';render()}
 function pick(id){sel=sel===id?null:id;render()}
@@ -151,7 +167,7 @@ function panel(){const L=act(),d=today();if(!L.length)return '<h2>Panel</h2><p c
  <h2>Son əməliyyatlar</h2>${S.audit.slice(-5).reverse().map(a=>`<div class="mu">${hm(a.t)} ${esc(a.u)}: ${esc(a.act)} ${esc(a.det)}</div>`).join('')||'<p class="mu">Hələ əməliyyat yoxdur.</p>'}${modal}`}
 function fld(p,e){e=e||{};return `<input id="${p}n" value="${esc(e.name)}" placeholder="Ad, soyad"><input id="${p}p" value="${esc(e.pos)}" placeholder="Vəzifə"><input id="${p}d" value="${esc(e.dep)}" placeholder="Şöbə"><input id="${p}t" value="${esc(e.tel)}" placeholder="Telefon"><span class="mu">Doğum tarixi</span><input id="${p}b" type="date" value="${esc(e.bd)}"><span class="mu">İşə başlama tarixi</span><input id="${p}w" type="date" value="${esc(e.sd)}">${can('a')?`<input id="${p}s" type="number" value="${esc(e.sal)}" placeholder="Aylıq maaş (AZN)">`:''}<input id="${p}k" type="number" value="${esc(e.bm)}" placeholder="Fərdi fasilə müddəti, dəq (boş = ümumi ${S.cfg.brkMin})">`}
 function isci(){return `<h2>İşçilər</h2>${can('w')?`<div class="card">${fld('e')}<button class="b" onclick="addEmp()">İşçi əlavə et</button></div>`:''}
- ${S.emps.map(e=>editId===e.id?`<div class="card" style="border-color:var(--g)">${fld('x',e)}<button class="b" onclick="saveEmp('${e.id}')">Yadda saxla</button><button class="b x" onclick="editId=null;render()">Ləğv et</button></div>`:`<div class="card" style="display:flex;gap:10px;align-items:center">${avatar(e,44)}<div style="flex:1"><b>${esc(e.name)}</b> ${e.on===false?'<span class="tag">deaktiv</span>':''}<br><span class="mu">${esc(e.pos)}${e.dep?' · '+esc(e.dep):''} · ${esc(e.tel)}${e.bm?' · fasilə '+e.bm+' dəq':''}${can('a')&&e.sal?' · maaş '+esc(e.sal):''}</span><br><button class="b x sm" onclick="openProf('${e.id}')">👤 Profil</button>${can('w')?`<button class="b x sm" onclick="editEmp('${e.id}')">✎ Redaktə</button><button class="b x sm" onclick="togEmp('${e.id}')">${e.on===false?'Aktiv et':'Deaktiv et'}</button>`:''}</div></div>`).join('')}`}
+ ${S.emps.map(e=>editId===e.id?`<div class="card" style="border-color:var(--g)">${fld('x',e)}<button class="b" onclick="saveEmp('${e.id}')">Yadda saxla</button><button class="b x" onclick="editId=null;render()">Ləğv et</button></div>`:`<div class="card" style="display:flex;gap:10px;align-items:center">${avatar(e,44)}<div style="flex:1"><b>${esc(e.name)}</b> ${e.on===false?'<span class="tag">deaktiv</span>':''}<br><span class="mu">${esc(e.pos)}${e.dep?' · '+esc(e.dep):''} · ${esc(e.tel)}${e.bm?' · fasilə '+e.bm+' dəq':''}${can('a')&&e.sal?' · maaş '+esc(e.sal):''}</span><br><button class="b x sm" onclick="openProf('${e.id}')">👤 Profil</button>${can('w')?`<button class="b x sm" onclick="editEmp('${e.id}')">✎ Redaktə</button><button class="b x sm" onclick="togEmp('${e.id}')">${e.on===false?'Aktiv et':'Deaktiv et'}</button>`:''}${can('a')?`<button class="b r sm" onclick="delEmp('${e.id}')">🗑 Sil</button>`:''}</div></div>`).join('')}`}
 function editEmp(id){if(!can('w'))return alert('Səlahiyyət yoxdur.');editId=id;sel=null;tab='isci';render()}
 async function editRec(k,id){if(!can('w'))return alert('Səlahiyyət yoxdur.');const r=(k==='att'?S.att:k==='brk'?S.brk:S.lv).find(x=>x.id===id);if(!r)return;
  const s=k==='att'?'in':'s',en=k==='att'?'out':'end',ok=/^\d{2}:\d{2}$/;
@@ -164,6 +180,15 @@ async function saveEmp(id){const e=E(id),n=$('#xn').value.trim();if(!n)return al
  e.name=n;e.pos=$('#xp').value;e.dep=$('#xd').value.trim();e.tel=$('#xt').value;e.bd=$('#xb').value;e.sd=$('#xw').value;if($('#xs'))e.sal=$('#xs').value;e.bm=+$('#xk').value||0;
  log('İşçi redaktə',o+' → '+JSON.stringify([e.name,e.pos,e.dep,e.tel,e.bd,e.sd,e.bm]));editId=null;await commit()}
 async function addEmp(){const n=$('#en').value.trim();if(!n)return alert('Ad yazın.');S.emps.push({id:uid(),name:n,pos:$('#ep').value,dep:$('#ed').value.trim(),tel:$('#et').value,bd:$('#eb').value,sd:$('#ew').value,sal:$('#es')?$('#es').value:'',bm:+$('#ek').value||0,on:true});log('İşçi əlavə',n);await commit()}
+async function delEmp(id){if(!can('a'))return alert('Yalnız administrator işçini silə bilər.');const e=S.emps.find(x=>x.id===id);if(!e)return;
+ const K=['att','brk','lv','abs','rest'],n=K.reduce((a,k)=>a+(S[k]||[]).filter(r=>r.e===id).length,0);
+ if(!confirm(e.name+' tam silinsin?\n\nBu işçi və onun '+n+' qeydi (davamiyyət, fasilə, icazə, gəlməmə) silinəcək və hesabatlarda görünməyəcək. Geri qaytarmaq yalnız backup ilə mümkündür.\n\nSadəcə işdən çıxıbsa, "Deaktiv et" daha yaxşıdır.\n\nDavam edək?'))return;
+ const t=prompt('Təsdiq üçün işçinin adını yazın:\n'+e.name);if(t===null)return;
+ if(t.trim().toLowerCase()!==String(e.name).trim().toLowerCase())return alert('Ad uyğun gəlmədi, silinmədi.');
+ try{exp()}catch(_){}
+ S.emps=S.emps.filter(x=>x.id!==id);K.forEach(k=>{S[k]=(S[k]||[]).filter(r=>r.e!==id)});S.trash=(S.trash||[]).filter(x=>!(x.rec&&x.rec.e===id));
+ if(editId===id)editId=null;if(pe===id)pe=null;if(sel===id)sel=null;
+ log('İşçi tam silindi',e.name+' ('+n+' qeyd)');await commit()}
 async function togEmp(id){const e=E(id);e.on=e.on===false;log(e.on?'Aktiv edildi':'Deaktiv edildi',e.name);await commit()}
 const ini=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
 function avatar(e,s){s=s||56;return e.ph?`<img src="${e.ph}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;flex:none">`:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:#26335f;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none">${esc(ini(e.name))}</div>`}
