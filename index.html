@@ -72,6 +72,7 @@ td:first-child,th:first-child{position:sticky;left:0;background:var(--card)}
 </style></head><body>
 <div id="app"></div>
 <script>
+const VER='24.12.2026-1';
 const $=s=>document.querySelector(s),A=$('#app');
 const bk=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Baku'}),today=()=>bk().slice(0,10),hm=t=>t?t.slice(11,16):'—';
 const P=t=>new Date(t.replace(' ','T'));
@@ -149,8 +150,8 @@ function st(e){const d=today(),a=att(e.id);if(S.rest.some(x=>x.e===e.id&&x.d===d
  if(openL(e.id))return['lv','İcazədə','p'];if(openB(e.id))return['br','Fasilədə','o'];
  if(a&&a.out)return['out','İşdən çıxıb','mu'];return['in','İşdədir','g']}
 const rowsOf=(e,d=today())=>Object.fromEntries(HK.map(K=>[K,S[K].filter(x=>x.e===e&&x.d===d)]));
-let toT;function toast(t,undo){const o=$('.toast');if(o&&o.remove)o.remove();clearTimeout(toT);const x=document.createElement('div');x.className='toast';x.setAttribute&&x.setAttribute('role','status');x.innerHTML=`<span>${esc(t)}</span>`;
- if(undo&&x.appendChild){const b=document.createElement('button');b.textContent='Geri al';b.onclick=()=>{x.remove();if(me)undo()};x.appendChild(b)}document.body.appendChild(x);toT=setTimeout(()=>x.remove&&x.remove(),8000)}
+let toT;function toast(t,undo,lb,ms){const o=$('.toast');if(o&&o.remove)o.remove();clearTimeout(toT);const x=document.createElement('div');x.className='toast';x.setAttribute&&x.setAttribute('role','status');x.innerHTML=`<span>${esc(t)}</span>`;
+ if(undo&&x.appendChild){const b=document.createElement('button');b.textContent=lb||'Geri al';b.onclick=()=>{x.remove();if(me)undo()};x.appendChild(b)}document.body.appendChild(x);toT=setTimeout(()=>x.remove&&x.remove(),ms||8000)}
 async function doAct(t,e,n,o){if(!can('w'))return alert('Səlahiyyət yoxdur.');if((t==='undo'||t==='reopen')&&!can('a'))return alert('Bunu yalnız administrator edə bilər.');const d=today(),tv=!(o&&o.now)&&$('#mt')&&$('#mt').value,bf=JSON.stringify(rowsOf(e)),now=tv?d+' '+tv+':00':bk(),emp=E(e).name;
  const ens=()=>{if(!att(e))S.att.push({id:uid(),e,d,in:d+' '+S.cfg.start+':00',auto:true,by:'avto'})};
  if(t==='rest'||t==='abs'){if(openL(e)||openB(e))return alert('Əvvəl açıq icazə/fasilə bağlanmalıdır.');
@@ -184,7 +185,7 @@ const bell=nc=>`<button class="hb" aria-label="Bildirişlər" onclick="tab='bil'
 function acc(h){return h.split('<h2>').map((x,i)=>{if(!i)return x;const k=x.indexOf('</h2>'),t=x.slice(0,k);return `<details class="ac" ${op[t]?'open':''} ontoggle="op['${t}']=this.open"><summary>${t}</summary>${x.slice(k+5)}</details>`}).join('')}
 function render(){if(!me){const o=$('.toast');if(o&&o.remove)o.remove();return loginView()}const nc=notifs().filter(x=>x[0]<2).length,ok=navigator.onLine&&!(S.sync.status||'').startsWith('Xəta');
  let h=`<header><div style="display:flex;align-items:center;gap:10px"><button class="hb" aria-label="Menyu" onclick="dr=1;render()">${ico('menu')}</button><h1>STAFF <b>OS</b> AI</h1></div><div style="display:flex;align-items:center;gap:12px"><span class="mu"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--${ok?'g':'o'});margin-right:6px"></i>${ok?esc(me.name):navigator.onLine?'sinxron yoxdur':'offline'}</span>${bell(nc)}</div></header><main>`;
- h+=({panel,isci,gelm,tq,hes:hesab,bil,ai:aiView,sis:()=>'<h2>Sistem</h2>'+acc(sis()),prof:profil}[tab])();h+=`</main><nav>${NB('panel')}${NB('isci')}<button class="fab ${tab==='ai'?'on':''}" aria-label="AI" onclick="tab='ai';render()"><span>${ico('ai',28)}</span></button>${NB('gelm')}${NB('hes')}</nav>`;
+ h+=({panel,isci,gelm,tq,hes:hesab,bil,ai:aiView,sis:()=>'<h2>Sistem</h2>'+acc(sis())+'<p class="mu" style="text-align:center">Versiya '+VER+'</p>',prof:profil}[tab])();h+=`</main><nav>${NB('panel')}${NB('isci')}<button class="fab ${tab==='ai'?'on':''}" aria-label="AI" onclick="tab='ai';render()"><span>${ico('ai',28)}</span></button>${NB('gelm')}${NB('hes')}</nav>`;
  if(dr)h+=`<div class="dov" onclick="dr=0;render()"><div class="dr" onclick="event.stopPropagation()"><div class="dt">STAFF <b>OS</b> AI</div>${NAV.map(n=>`<button class="${tab===n[0]?'on':''}" onclick="tab='${n[0]}';dr=0;render()">${ico(n[0],22)}${n[1]}${n[0]==='bil'&&nc?'<i class="bdg" style="font-style:normal">'+nc+'</i>':''}</button>`).join('')}${S.sync.noLogin?'':`<div style="border-top:1px solid var(--line);margin:10px 4px;padding-top:10px"><button onclick="dr=0;logout()" style="color:var(--r)">Çıx (${esc(me.name)})</button></div>`}</div></div>`;
  A.innerHTML=h;lastSel=sel;
  if((dr||sel||nf||editId||tab!=='panel')&&!hs){hs=1;try{history.pushState({a:1},'')}catch(_){}}
@@ -224,7 +225,7 @@ function panel(){const L=act(),d=today();if(!L.length)return '<h2>Panel</h2><p c
  const live=L.filter(x=>openL(x.id)).map(x=>{const l=openL(x.id);return `<div class="row">${avatar(x,36)}<div class="gx"><b>${esc(x.name)}</b><br><span class="mu">${esc(l.r)} · ${hm(l.s)}→${l.lim?addM(l.s,l.lim):'?'}</span></div><b class="tm" data-c="1" data-s="${l.s}" data-lim="${l.lim||0}"></b>${can('w')?`<button class="b p sm" style="margin:0" onclick="doAct('le','${x.id}',null,{now:1})">Qayıtdı</button>`:''}</div>`}).join('');
  const nh=hm(bk()),due=sts.filter(x=>x[1][0]==='in').map(x=>x[0]).flatMap(x=>S.cfg.brks.map((k,i)=>[x,k,i]).filter(([x,k,i])=>tm(k[1])<=tm(nh)&&tm(nh)-tm(k[1])<=60&&!S.brk.some(b=>b.e===x.id&&b.d===d&&b.n===i)));
  const dg=S.cfg.brks.map((k,i)=>[k,due.filter(x=>x[2]===i).map(x=>x[0].name)]).filter(x=>x[1].length);
- return `<h2 style="margin-bottom:4px">${dL(d)}</h2><p class="sub" style="margin:0 0 10px">Mətbəxdə ${ob.length}/${K} yer tutulub</p><div class="seats">${ks}</div>
+ return `<h2 style="margin-bottom:4px">${dL(d)}</h2><p class="sub" style="margin:0 0 10px">Mətbəxdə ${ob.length}/${K} yer tutulub${bday(d).length?'<br>🎂 Bu gün ad günü: '+esc(bday(d).map(e=>e.name).join(', ')):''}</p><div class="seats">${ks}</div>
  ${live?'<h2>İcazədə</h2>'+live:''}
  <h2>İşçilər</h2>${L.length>8?`<input placeholder="Ad ilə axtar" id="q" value="${esc(q)}" oninput="q=this.value;fq=1;render()">`:''}<div class="hs">${chips}</div>
  ${tiles}
@@ -341,22 +342,26 @@ function dsum(D){const L=[],nm=id=>E(id).name,eD=S.cfg.end||'18:00',s0=S.cfg.sta
  g('İcazəli gəlməyənlər',S.abs.filter(x=>x.d===D).map(x=>nm(x.e)+(x.r?' — '+x.r:'')));
  g('İstirahətdə',S.rest.filter(x=>x.d===D).map(x=>nm(x.e)+(x.r?' — '+x.r:'')));
  return L}
-function copySum(){const t='Gün xülasəsi · '+sD+(dsum(sD).length?dsum(sD).map(([h_,it])=>'\n\n'+h_+':\n'+it.map(x=>'• '+x).join('\n')).join(''):'\n\nBu gün üçün qeyd yoxdur.');
+const sumT=()=>'Gün xülasəsi · '+sD+(dsum(sD).length?dsum(sD).map(([h_,it])=>'\n\n'+h_+':\n'+it.map(x=>'• '+x).join('\n')).join(''):'\n\nBu gün üçün qeyd yoxdur.');
+function shareSum(){const t=sumT();if(navigator.share)navigator.share({text:t}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(t))}
+function copySum(){const t=sumT();
  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>alert('Kopyalandı. WhatsApp-a yapışdıra bilərsən.')).catch(()=>prompt('Kopyala:',t))}
 function cmpData(){const t=today(),day=+t.slice(8),[y,m]=t.slice(0,7).split('-').map(Number),py=m===1?y-1:y,pmn=m===1?12:m-1,ps=py+'-'+pad(pmn),pl=new Date(py,pmn,0).getDate();
  return{cur:calc(t.slice(0,8)+'01',t,'all'),prev:calc(ps+'-01',ps+'-'+pad(Math.min(day,pl)),'all'),day,ps}}
+function best(){const m=today().slice(0,8)+'01',R=calc(m,today(),'all');return R.filter(r=>r[1]>=5&&r[5]>0&&!r[4]&&!r[7]&&!r[3]).map(r=>r[0])}
 function hesab(){const bad=rf>rt,R=bad?[]:calc(rf,rt,re),deps=[...new Set(act().map(e=>e.dep||'Şöbəsiz'))],L=dsum(sD),C=cmpData(),M=[[4,'Gecikmə'],[7,'Artıq fasilə (dəq)'],[9,'İcazə (dəq)'],[3,'İcazəli gəlməmə']];
  const cell=(a,b)=>`<td>${a} <span style="color:var(--${a>b?'r':a<b?'g':'mu'})">${a>b?'↑':a<b?'↓':'='}</span> <span class="mu">${b}</span></td>`;
  const tot=i=>[C.cur.reduce((s,r)=>s+r[i],0),C.prev.reduce((s,r)=>s+r[i],0)];
  return `<h2>Gün xülasəsi</h2><div class="card"><input type="date" value="${sD}" class="noprint" onchange="sD=this.value||today();render()"><b>${dL(sD)}</b>
  ${L.length?L.map(([h_,it])=>`<div style="margin-top:8px"><b>${esc(h_)}</b></div>${it.map(x=>`<div class="mu">• ${esc(x)}</div>`).join('')}`).join(''):'<p class="mu">Bu gün üçün qeyd yoxdur.</p>'}
- <button class="b x sm noprint" onclick="copySum()">📋 Kopyala (WhatsApp üçün)</button></div>
+ <div class="noprint" style="margin-top:10px"><button class="b sm" onclick="shareSum()">WhatsApp-a göndər</button><button class="b x sm" onclick="copySum()">Kopyala</button></div></div>
  <h2>Hesabat</h2><div class="card noprint"><div class="g2" style="margin:0"><label class="mu">Başlanğıc<input type="date" value="${rf}" onchange="rf=this.value;render()"></label><label class="mu">Son tarix<input type="date" value="${rt}" onchange="rt=this.value;render()"></label></div>
  <select onchange="re=this.value;render()"><option value="all">Bütün işçilər</option>${deps.length>1||deps[0]!=='Şöbəsiz'?`<optgroup label="Şöbə üzrə">${deps.map(d=>`<option value="dep:${esc(d)}" ${re==='dep:'+d?'selected':''}>${esc(d)}</option>`).join('')}</optgroup>`:''}<optgroup label="İşçi">${act().map(e=>`<option value="${e.id}" ${re===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</optgroup></select>
  <button class="b x sm" onclick="rf=today().slice(0,8)+'01';rt=today();render()">Bu ay</button><button class="b x sm" onclick="rf=today().slice(0,4)+'-01-01';rt=today();render()">Bu il</button>
  <div style="margin-top:6px"><button class="b" onclick="xlsxExp()">Excel (.xlsx)</button><button class="b x" onclick="window.print()">PDF / çap</button><button class="b x sm" onclick="csv()">CSV</button></div><p class="mu">PDF üçün "PDF / çap" düyməsinə bas, açılan pəncərədə "PDF kimi saxla" seç.</p></div>
  ${bad?'<p class="mu" style="color:var(--r)">Başlanğıc tarix son tarixdən böyükdür.</p>':`<p class="mu">${rf} → ${rt}</p><div style="overflow-x:auto"><table><tr>${RH.map(x=>`<th>${x}</th>`).join('')}</tr>${R.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`}
- <details class="ac" style="margin-top:14px" ${op.cmp?'open':''} ontoggle="op.cmp=this.open"><summary>Ötən ayla müqayisə</summary><p class="mu">Bu ay (1–${C.day}) ↑↓ ötən ay (eyni günlərə qədər, ${C.ps}). Qırmızı ↑ artım deməkdir, yaşıl ↓ azalma.</p>
+ <details class="ac" style="margin-top:14px" ${op.best?'open':''} ontoggle="op.best=this.open"><summary>Bu ayın nümunəviləri · ${best().length}</summary><p class="mu" style="margin-top:0">Gecikməsi, artıq fasiləsi və gəlməməsi olmayanlar.</p><p style="margin-top:0">${best().map(esc).join(', ')||'Hələ yoxdur.'}</p></details>
+ <details class="ac" ${op.cmp?'open':''} ontoggle="op.cmp=this.open"><summary>Ötən ayla müqayisə</summary><p class="mu">Bu ay (1–${C.day}) ↑↓ ötən ay (eyni günlərə qədər, ${C.ps}). Qırmızı ↑ artım deməkdir, yaşıl ↓ azalma.</p>
  <div style="overflow-x:auto"><table><tr><th>İşçi</th>${M.map(m=>`<th>${m[1]}</th>`).join('')}</tr><tr><td><b>Cəmi</b></td>${M.map(m=>{const t=tot(m[0]);return cell(t[0],t[1])}).join('')}</tr>${C.cur.map((r,i)=>`<tr><td>${esc(r[0])}</td>${M.map(m=>cell(r[m[0]],C.prev[i]?C.prev[i][m[0]]:0)).join('')}</tr>`).join('')}</table></div><br></details>`}
 function csv(){if(rf>rt)return;const rows=[RH,...calc(rf,rt,re)],t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n'),a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='hesabat-'+rf+'_'+rt+'.csv';a.click();log('Hesabat ixrac',rf+'→'+rt)}
@@ -459,6 +464,7 @@ async function syncNow(silent){if(syncing){again=1;return}const c=S.sync;if(!c.u
  finally{syncing=0;if(again){again=0;queueSync()}}}
 function bil(){const N=notifs(),G=[['Təcili','r'],['Vacib','o'],['Məlumat','b']];
  return '<h2>Bildirişlər</h2>'+(N.length?G.map((g,i)=>{const L=N.filter(x=>x[0]===i);return L.length?`<h2 style="color:var(--${g[1]});font-size:15px">${g[0]} (${L.length})</h2>`+L.map(x=>`<div class="card" style="border-color:var(--${g[1]})"><b>${esc(x[1])}</b><br><span class="mu">${esc(x[2])}</span></div>`).join(''):''}).join(''):'<p class="mu">Hazırda bildiriş yoxdur.</p>')}
+const bday=d=>act().filter(e=>e.bd&&e.bd.slice(5)===d.slice(5));
 function notifs(){const N=[],due={},d=today(),now=bk(),nh=hm(now);
  act().forEach(e=>{const b=openB(e.id),l=openL(e.id);
   if(b){const m=mins(b.s,now),lim=bm(e.id);if(m>lim)N.push([0,e.name+' fasilədən qayıtmayıb',S.cfg.brks[b.n][0]+' · '+(m-lim)+' dəq artıq (çıxış '+hm(b.s)+')'])}
@@ -466,6 +472,7 @@ function notifs(){const N=[],due={},d=today(),now=bk(),nh=hm(now);
   const a=absM(e.id,d.slice(0,7)).length;if(a>S.cfg.limit)N.push([1,e.name+' aylıq limiti aşıb',a+'/'+S.cfg.limit+' gün. Artıq '+(a-S.cfg.limit)+' gün üçün rəhbər qərarı lazımdır']);
   const at=att(e.id);if(at&&!at.auto&&hm(at.in)>S.cfg.start&&!at.out)N.push([2,e.name+' bu gün gecikib','Giriş '+hm(at.in)+' (norma '+S.cfg.start+')']);
   if(st(e)[0]==='in')S.cfg.brks.forEach((k,i)=>{const G=due[i]=due[i]||[];if(tm(k[1])<=tm(nh)&&tm(nh)-tm(k[1])<=60&&!S.brk.some(x=>x.e===e.id&&x.d===d&&x.n===i))G.push(e.name)})});
+ bday(d).forEach(e=>N.push([2,'🎂 Bu gün '+e.name+' ad günüdür','Təbrik etməyi unutma']));bday(shift(d,1)).forEach(e=>N.push([2,'🎂 Sabah '+e.name+' ad günüdür','']));
  S.cfg.brks.forEach((k,i)=>{if(due[i]&&due[i].length)N.push([2,k[0]+' vaxtı çatıb: '+due[i].length+' nəfər hələ çıxmayıb',due[i].join(', ')])});
  const xx=[...S.brk,...S.lv].filter(x=>x.x&&x.d===shift(d,-1));if(can('a')&&xx.length)N.push([1,'Dünən qayıdışı yazılmayan: '+xx.length,xx.map(x=>E(x.e).name+' '+hm(x.s)).join(', ')+'. Vaxt normada bağlanıb, Təqvimdən düzəldə bilərsən.']);
  if((S.sync.status||'').startsWith('Xəta'))N.push([1,'Sinxronizasiya uğursuz oldu',S.sync.status]);
@@ -539,5 +546,9 @@ async function pushTest(){try{try{const g=await navigator.serviceWorker.ready;aw
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 addEventListener('online',()=>{me&&render();queueSync()});addEventListener('offline',()=>me&&render());
 const poll=()=>{if(S&&S.sync&&S.sync.token&&navigator.onLine&&document.visibilityState==='visible')syncNow(true)};setInterval(poll,45000);document.addEventListener('visibilitychange',poll);
+let updSeen=0;async function checkVer(){if(!me||!navigator.onLine||document.visibilityState!=='visible'||Date.now()-updSeen<6e5||$('.toast'))return;updSeen=Date.now();
+ try{const t=await(await fetch('./index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER)toast('Proqramın yeni versiyası var',()=>location.reload(),'Yenilə',60000)}catch(_){updSeen=0}}
+setInterval(checkVer,60000);document.addEventListener('visibilitychange',checkVer);
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
 init();
 </script></body></html>
