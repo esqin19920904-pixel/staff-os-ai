@@ -72,7 +72,7 @@ td:first-child,th:first-child{position:sticky;left:0;background:var(--card)}
 </style></head><body>
 <div id="app"></div>
 <script>
-const VER='24.12.2026-1';
+const VER='27.12.2026-1';
 const $=s=>document.querySelector(s),A=$('#app');
 const bk=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Baku'}),today=()=>bk().slice(0,10),hm=t=>t?t.slice(11,16):'—';
 const P=t=>new Date(t.replace(' ','T'));
@@ -94,17 +94,20 @@ const can=r=>me&&(r==='w'?me.role!=='viewer':r==='a'?me.role==='admin':true);
 const WD=['bazar','bazar ertəsi','çərşənbə axşamı','çərşənbə','cümə axşamı','cümə','şənbə'];
 const dL=d=>+d.slice(8)+' '+MON[+d.slice(5,7)-1]+', '+WD[new Date(d+'T00:00:00Z').getUTCDay()],mL=m=>MON[+m.slice(5,7)-1]+' '+m.slice(0,4);
 const HK=['att','brk','lv','abs','rest'];
+// iş saatı: 1-6-cı gün start/end, bazar sS/sE
+const isSun=d=>new Date(d+'T00:00:00Z').getUTCDay()===0,ws=d=>isSun(d)?(S.cfg.sS||'09:00'):S.cfg.start,we=d=>isSun(d)?(S.cfg.sE||'18:00'):(S.cfg.end||'19:00');
+function fixCfg(){if(S.cfg.sS)return;Object.assign(S.cfg,{start:'08:00',end:'19:00',sS:'09:00',sE:'18:00',at:bk()});S.att.forEach(a=>{if(a.auto)a.in=a.d+' '+ws(a.d)+':00'})}
 // dünəndən açıq qalan fasilə/icazə normada bağlanır (x=1), hesabatı korlamasın
 function closeOld(){const d=today(),cl=(r,m,nm)=>{const day=mins(r.d+' 00:00:00',r.s)+m,h=day>=1439?'23:59':addM(r.s,m);r.end=r.d+' '+h+':00';r.x=1;if(!S.audit.some(a=>a.id==='ac'+r.id))S.audit.push({id:'ac'+r.id,t:r.end,u:'sistem',act:'Qayıdış yazılmamışdı, avtomatik bağlandı',det:E(r.e).name+' '+r.d+' '+nm+' '+hm(r.s)})};let n=0;
  S.brk.forEach(b=>{if(!b.end&&b.d<d){n++;cl(b,bm(b.e),(S.cfg.brks[b.n]||['Fasilə'])[0])}});
- S.lv.forEach(l=>{if(!l.end&&l.d<d){n++;cl(l,l.lim||Math.max(0,tm(S.cfg.end||'18:00')-tm(hm(l.s))),'icazə')}});return n}
+ S.lv.forEach(l=>{if(!l.end&&l.d<d){n++;cl(l,l.lim||Math.max(0,tm(we(l.d))-tm(hm(l.s))),'icazə')}});return n}
 function trim(){const c=shift(today(),-60);S.audit=S.audit.filter(a=>a.t>=c);S.trash=S.trash.filter(a=>(a.t||c)>=c)}
 function log(act,det){S.audit.push({id:uid(),t:bk(),u:me?me.name:'sistem',act,det})}
 async function commit(){await save();render();queueSync()}
 // ---- login
 async function init(){
  S=await load()||{users:[],emps:[],att:[],brk:[],lv:[],abs:[],audit:[],cfg:{brkMin:20,limit:4,start:'09:00',brks:[['Səhər çayı','10:00'],['Günorta yeməyi','13:00'],['Axşam çayı','17:00']]}};
- S.rest=S.rest||[];S.trash=S.trash||[];S.sync=S.sync||{url:'',token:'',ver:0,last:'',status:'',snap:{}};const sid=sessionStorage.sid;if(sid)me=S.users.find(u=>u.id===sid)||null;if(!me&&S.sync.noLogin&&S.users.length)me=S.users.find(u=>u.id===S.sync.noUser)||S.users.find(u=>u.role==='admin')||null;closeOld();trim();render();setInterval(tick,1000);queueSync();autoBackup();setInterval(()=>{if(me&&tab==='bil'&&!document.activeElement.matches('input,select'))render()},30000)}
+ S.rest=S.rest||[];S.trash=S.trash||[];S.sync=S.sync||{url:'',token:'',ver:0,last:'',status:'',snap:{}};const sid=sessionStorage.sid;if(sid)me=S.users.find(u=>u.id===sid)||null;if(!me&&S.sync.noLogin&&S.users.length)me=S.users.find(u=>u.id===S.sync.noUser)||S.users.find(u=>u.role==='admin')||null;fixCfg();closeOld();trim();render();setInterval(tick,1000);queueSync();autoBackup();setInterval(()=>{if(me&&tab==='bil'&&!document.activeElement.matches('input,select'))render()},30000)}
 const blocked=()=>{try{const t=+localStorage.sfb||0;return t>Date.now()?Math.ceil((t-Date.now())/1000):0}catch(_){return 0}};
 let fails=0;const failed=()=>{if(++fails>=5){fails=0;try{localStorage.sfb=Date.now()+30000}catch(_){}}};
 const rwn=w=>String(w||'').trim().toLowerCase();
@@ -153,7 +156,7 @@ const rowsOf=(e,d=today())=>Object.fromEntries(HK.map(K=>[K,S[K].filter(x=>x.e==
 let toT;function toast(t,undo,lb,ms){const o=$('.toast');if(o&&o.remove)o.remove();clearTimeout(toT);const x=document.createElement('div');x.className='toast';x.setAttribute&&x.setAttribute('role','status');x.innerHTML=`<span>${esc(t)}</span>`;
  if(undo&&x.appendChild){const b=document.createElement('button');b.textContent=lb||'Geri al';b.onclick=()=>{x.remove();if(me)undo()};x.appendChild(b)}document.body.appendChild(x);toT=setTimeout(()=>x.remove&&x.remove(),ms||8000)}
 async function doAct(t,e,n,o){if(!can('w'))return alert('Səlahiyyət yoxdur.');if((t==='undo'||t==='reopen')&&!can('a'))return alert('Bunu yalnız administrator edə bilər.');const d=today(),tv=!(o&&o.now)&&$('#mt')&&$('#mt').value,bf=JSON.stringify(rowsOf(e)),now=tv?d+' '+tv+':00':bk(),emp=E(e).name;
- const ens=()=>{if(!att(e))S.att.push({id:uid(),e,d,in:d+' '+S.cfg.start+':00',auto:true,by:'avto'})};
+ const ens=()=>{if(!att(e))S.att.push({id:uid(),e,d,in:d+' '+ws(d)+':00',auto:true,by:'avto'})};
  if(t==='rest'||t==='abs'){if(openL(e)||openB(e))return alert('Əvvəl açıq icazə/fasilə bağlanmalıdır.');
   const L=t==='rest'?S.rest:S.abs;if(L.some(x=>x.e===e&&x.d===d))return;const r=o?o.r:prompt('Səbəb (istəyə bağlı):');if(r===null)return;
   L.push({id:uid(),e,d,r,by:me.name});log(t==='rest'?'İstirahət günü':'İcazəli gəlməmə',emp+' '+d+' '+r);
@@ -288,23 +291,23 @@ let cv='ay',cf='all',ce='all';
 const DN=['B.e','Ç.a','Ç','C.a','C','Ş','B'];
 const shift=(ds,n)=>new Date(new Date(ds+'T00:00:00Z').getTime()+n*864e5).toISOString().slice(0,10);
 const wk=ds=>{const w=(new Date(ds+'T00:00:00Z').getUTCDay()+6)%7;return Array.from({length:7},(_,i)=>shift(ds,i-w))};
-function dayRecs(D){const ok=x=>ce==='all'||x.e===ce,f=k=>cf==='all'||cf===k,L=a=>!a.auto&&hm(a.in)>S.cfg.start,g=(A,k)=>f(k)?A.filter(x=>x.d===D&&ok(x)):[];
+function dayRecs(D){const ok=x=>ce==='all'||x.e===ce,f=k=>cf==='all'||cf===k,L=a=>!a.auto&&hm(a.in)>ws(a.d),g=(A,k)=>f(k)?A.filter(x=>x.d===D&&ok(x)):[];
  return{att:cf==='all'?S.att.filter(a=>a.d===D&&ok(a)):cf==='late'?S.att.filter(a=>a.d===D&&ok(a)&&L(a)):[],brk:g(S.brk,'brk'),lv:g(S.lv,'lv'),abs:g(S.abs,'abs'),rest:g(S.rest,'rest')}}
 function tq(){const D=selDay;let top='';
  if(cv==='ay'){const[y,m]=calM.split('-').map(Number),first=new Date(y,m-1,1).getDay()||7,n=new Date(y,m,0).getDate();let c='';
   DN.forEach(x=>c+=`<div class="h">${x}</div>`);for(let i=1;i<first;i++)c+='<div style="background:none"></div>';
   for(let d=1;d<=n;d++){const ds=`${calM}-${String(d).padStart(2,'0')}`,r=dayRecs(ds),dots=[];
-   if(r.att.some(a=>hm(a.in)<=S.cfg.start))dots.push('g');if(r.att.some(a=>!a.auto&&hm(a.in)>S.cfg.start))dots.push('r');if(r.abs.length||(cf==='brk'&&r.brk.length))dots.push('o');if(r.rest.length)dots.push('b');if(r.lv.length)dots.push('p');
+   if(r.att.some(a=>hm(a.in)<=ws(a.d)))dots.push('g');if(r.att.some(a=>!a.auto&&hm(a.in)>ws(a.d)))dots.push('r');if(r.abs.length||(cf==='brk'&&r.brk.length))dots.push('o');if(r.rest.length)dots.push('b');if(r.lv.length)dots.push('p');
    c+=`<div class="${ds===D?'sel':''}" onclick="selDay='${ds}';render()">${d}<span class="dot">${dots.map(x=>`<i style="background:var(--${x})"></i>`).join('')}</span></div>`}
   top=`<h2><button class="b x" onclick="mv(-1)">‹</button> ${mL(calM)} <button class="b x" onclick="mv(1)">›</button></h2><div class="cal">${c}</div><p class="mu">Yaşıl: normal · Qırmızı: gecikmə · Narıncı: icazəli gəlməmə · Mavi: istirahət · Bənövşəyi: müvəqqəti icazə</p>`}
- else if(cv==='hefte'){const days=wk(D);top=`<h2><button class="b x" onclick="selDay=shift(selDay,-7);render()">‹</button> ${days[0].slice(5)} – ${days[6].slice(5)} <button class="b x" onclick="selDay=shift(selDay,7);render()">›</button></h2>`+days.map((ds,i)=>{const r=dayRecs(ds),late=r.att.filter(a=>!a.auto&&hm(a.in)>S.cfg.start).length;
+ else if(cv==='hefte'){const days=wk(D);top=`<h2><button class="b x" onclick="selDay=shift(selDay,-7);render()">‹</button> ${days[0].slice(5)} – ${days[6].slice(5)} <button class="b x" onclick="selDay=shift(selDay,7);render()">›</button></h2>`+days.map((ds,i)=>{const r=dayRecs(ds),late=r.att.filter(a=>!a.auto&&hm(a.in)>ws(a.d)).length;
    return `<div class="card" style="${ds===D?'border-color:var(--g)':''}" onclick="selDay='${ds}';render()"><b>${ds}</b> <span class="mu">${DN[i]}</span><br><span class="mu">Gecikmə ${late} · Fasilə ${r.brk.length} · İcazə ${r.lv.length} · İstirahət ${r.rest.length} · Gəlməmə ${r.abs.length}</span></div>`}).join('')}
  else top=`<h2><button class="b x" onclick="selDay=shift(selDay,-1);render()">‹</button> ${dL(D)} <button class="b x" onclick="selDay=shift(selDay,1);render()">›</button></h2>`;
  const ctl=`<div style="margin:6px 0">${[['ay','Ay'],['hefte','Həftə'],['gun','Gün']].map(v=>`<button class="b sm ${cv===v[0]?'':'x'}" onclick="cv='${v[0]}';calM=selDay.slice(0,7);render()">${v[1]}</button>`).join('')}</div>
  <div class="g2" style="margin:0"><select onchange="cf=this.value;render()">${[['all','Hamısı'],['late','Gecikmələr'],['brk','Fasilələr'],['lv','Müvəqqəti icazələr'],['abs','İcazəli gəlməmələr'],['rest','İstirahət günləri']].map(o=>`<option value="${o[0]}" ${cf===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
  <select onchange="ce=this.value;render()"><option value="all">Bütün işçilər</option>${S.emps.map(e=>`<option value="${e.id}" ${ce===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div>`;
  const r=dayRecs(D),bt=(k,id,ed)=>can('a')?` ${ed?`<button class="b x sm" onclick="editRec('${k}','${id}')">✎ Düzəlt</button>`:''}<button class="b r sm" onclick="delRec('${k}','${id}')">🗑 Sil</button>`:'',c=t=>`<div class="card">${t}</div>`;
- const det=[...r.att.map(a=>c(`${esc(E(a.e).name)}: giriş ${hm(a.in)}, çıxış ${hm(a.out)}${a.out?' ('+fmt(mins(a.in,a.out))+')':''}${!a.auto&&hm(a.in)>S.cfg.start?' <span class="tag" style="color:var(--r)">gecikmə</span>':''}${bt('att',a.id,1)}`)),
+ const det=[...r.att.map(a=>c(`${esc(E(a.e).name)}: giriş ${hm(a.in)}, çıxış ${hm(a.out)}${a.out?' ('+fmt(mins(a.in,a.out))+')':''}${!a.auto&&hm(a.in)>ws(a.d)?' <span class="tag" style="color:var(--r)">gecikmə</span>':''}${bt('att',a.id,1)}`)),
  ...r.brk.map(b=>{const m=b.end?mins(b.s,b.end):null;return c(`${esc(E(b.e).name)} · ${S.cfg.brks[b.n][0]}: ${hm(b.s)}${b.end?'–'+hm(b.end)+' '+(b.x?'(qayıdış yazılmayıb)':fmt(m)):'-dən davam edir'}${m>bm(b.e)?' <span class="tag" style="color:var(--r)">+'+(m-bm(b.e))+' dəq aşma</span>':''}${bt('brk',b.id,1)}`)}),
  ...r.lv.map(l=>c(`${esc(E(l.e).name)} · icazə (${esc(l.r)}): ${hm(l.s)}${l.end?'–'+hm(l.end)+' '+(l.x?'(qayıdış yazılmayıb)':fmt(mins(l.s,l.end))):'-dən davam edir'}${bt('lv',l.id,1)}`)),
  ...r.rest.map(a=>c(`${esc(E(a.e).name)} · istirahət günü ${esc(a.r)}${bt('rest',a.id,0)}`)),
@@ -324,16 +327,16 @@ async function delRec(k,id){if(!can('a'))return alert('Bunu yalnız administrato
 let rf=today().slice(0,8)+'01',rt=today(),re='all';
 const RH=['İşçi','İş günü','İstirahət','İcazəli gəlməmə','Gecikmə','Fasilə sayı','Fasilə (dəq)','Artıq fasilə (dəq)','İcazə sayı','İcazə (dəq)','İş saatı, xalis (dəq)','Tez çıxma (dəq)'];
 const empSel=s=>S.emps.filter(e=>s==='all'?e.on!==false:String(s).startsWith('dep:')?(e.on!==false&&(e.dep||'Şöbəsiz')===s.slice(4)):e.id===s);
-function calc(from,to,eid){const inR=d=>d>=from&&d<=to,days=Math.round((new Date(to)-new Date(from))/864e5)+1,f0=HK.reduce((m,K)=>S[K].reduce((a,x)=>x.d<a?x.d:a,m),today()),eT=S.cfg.end||'18:00';
+function calc(from,to,eid){const inR=d=>d>=from&&d<=to,days=Math.round((new Date(to)-new Date(from))/864e5)+1,f0=HK.reduce((m,K)=>S[K].reduce((a,x)=>x.d<a?x.d:a,m),today());
  return empSel(eid).map(e=>{const rest=S.rest.filter(x=>x.e===e.id&&inR(x.d)).length,ab=S.abs.filter(x=>x.e===e.id&&inR(x.d)).length,
-  lates=S.att.filter(x=>x.e===e.id&&inR(x.d)&&!x.auto&&hm(x.in)>S.cfg.start).length,bs=S.brk.filter(x=>x.e===e.id&&inR(x.d)&&x.end),
+  lates=S.att.filter(x=>x.e===e.id&&inR(x.d)&&!x.auto&&hm(x.in)>ws(x.d)).length,bs=S.brk.filter(x=>x.e===e.id&&inR(x.d)&&x.end),
   bt=bs.reduce((s,x)=>s+mins(x.s,x.end),0),bo=bs.reduce((s,x)=>s+Math.max(0,mins(x.s,x.end)-bm(e.id)),0),ls=S.lv.filter(x=>x.e===e.id&&inR(x.d)&&x.end),lt=ls.reduce((s,x)=>s+mins(x.s,x.end),0);
   let net=0,early=0;S.att.filter(x=>x.e===e.id&&inR(x.d)&&x.out).forEach(x=>{const g=mins(x.in,x.out),bb=S.brk.filter(b=>b.e===e.id&&b.d===x.d&&b.end).reduce((s,b)=>s+mins(b.s,b.end),0),ll=S.lv.filter(l=>l.e===e.id&&l.d===x.d&&l.end).reduce((s,l)=>s+mins(l.s,l.end),0);
-   net+=Math.max(0,g-bb-ll);if(x.out.slice(0,10)===x.d&&hm(x.out)<eT)early+=tm(eT)-tm(hm(x.out))});
+   net+=Math.max(0,g-bb-ll);if(x.out.slice(0,10)===x.d&&hm(x.out)<we(x.d))early+=tm(we(x.d))-tm(hm(x.out))});
   const st0=e.sd&&e.sd>f0?e.sd:f0,wd=st0>from?Math.max(0,Math.round((new Date(to)-new Date(st0))/864e5)+1):days;
   return [e.name,Math.max(0,wd-rest-ab),rest,ab,lates,bs.length,bt,bo,ls.length,lt,net,early]})}
 let sD=today();
-function dsum(D){const L=[],nm=id=>E(id).name,eD=S.cfg.end||'18:00',s0=S.cfg.start,g=(t,it)=>{if(it.length)L.push([t,it])};
+function dsum(D){const L=[],nm=id=>E(id).name,eD=we(D),s0=ws(D),g=(t,it)=>{if(it.length)L.push([t,it])};
  g('Gecikənlər',S.att.filter(x=>x.d===D&&!x.auto&&hm(x.in)>s0).map(x=>nm(x.e)+' — '+hm(x.in)+' (+'+(tm(hm(x.in))-tm(s0))+' dəq)'));
  g('Fasilədən gec qayıdanlar',S.brk.filter(x=>x.d===D&&x.end&&mins(x.s,x.end)>bm(x.e)).map(x=>nm(x.e)+' — '+S.cfg.brks[x.n][0]+', '+fmt(mins(x.s,x.end))+' (+'+(mins(x.s,x.end)-bm(x.e))+' dəq)'));
  g('Açıq qalan fasilə və icazələr',[...S.brk.filter(x=>x.d===D&&!x.end).map(x=>nm(x.e)+' — '+S.cfg.brks[x.n][0]+', '+hm(x.s)+'-dən'),...S.lv.filter(x=>x.d===D&&!x.end).map(x=>nm(x.e)+' — icazə ('+x.r+'), '+hm(x.s)+'-dən')]);
@@ -404,7 +407,10 @@ async function renUser(id){if(!can('a'))return alert('Bunu yalnız administrator
 async function pwUser(id){if(!can('a'))return alert('Bunu yalnız administrator edə bilər.');const u=S.users.find(x=>x.id===id);if(!u)return;const p=prompt(u.name+' üçün yeni parol (min 6 simvol):');if(p===null)return;if(p.length<6)return alert('Parol ən azı 6 simvol olmalıdır.');const salt=uid(),h=await hash(p,salt);u.salt=salt;u.h=h;log('Parol administrator tərəfindən yeniləndi',u.name);await commit();alert('Yeni parol saxlanıldı.')}
 async function demUser(id){if(!can('a')||id===me.id)return;const u=S.users.find(x=>x.id===id);if(!u||!confirm(u.name+' administratorluqdan çıxarılıb idarəçi olsun?'))return;u.role='manager';log('Rol dəyişdi',u.name+' → İdarəçi');await commit()}
 async function rmUser(id){if(!can('a')||id===me.id)return;const u=S.users.find(x=>x.id===id);if(!u||!confirm(u.name+' hesabı silinsin? O, daha daxil ola bilməyəcək. Yazdığı qeydlər qalır.'))return;S.users=S.users.filter(x=>x.id!==id);log('İstifadəçi silindi',u.name);await commit()}
-function sis(){if(!can('a'))return sSig()+sPush()+sAcc()+sSyn();return `${sUsers()}<h2>Parametrlər</h2><div class="card">${can('a')?`<span class="mu">Fasilə müddəti (dəq)</span><input id="cb" type="number" value="${S.cfg.brkMin}"><span class="mu">Aylıq icazəli gəlməmə limiti</span><input id="cl" type="number" value="${S.cfg.limit}"><span class="mu">Mətbəx yer sayı</span><input id="ck" type="number" value="${S.cfg.kitchen||6}"><span class="mu">İş başlama saatı</span><input id="cs" type="time" value="${S.cfg.start}"><span class="mu">İş bitmə saatı (tez çıxma bununla hesablanır)</span><input id="cz" type="time" value="${S.cfg.end||'18:00'}">
+let dv=null;async function devGet(){const c=S.sync;if(!c.url||!c.token)return alert('Əvvəl Bulud sinxronizasiyasını qoş.');try{const g=await fetch(c.url.replace(/\/+$/,'')+'/api/dev',{headers:{Authorization:'Bearer '+c.token}});dv=g.ok?await g.json():{er:g.status===404?'Serverin kodu köhnədir. Yeni worker.js Cloudflare-ə qoyulmalıdır.':'Server cavabı: '+g.status}}catch(_){dv={er:'İnternet yoxdur və ya server cavab vermədi.'}}render()}
+function devCopy(){const t=JSON.stringify({dev:dv.dev,total:dv.total,scans:dv.scans.slice(0,5),log:dv.log});(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>alert('Kopyalandı. Söhbətə yapışdır.'),()=>prompt('Kopyala:',t))}
+const sDev=()=>`<h2>Üz aparatı</h2><div class="card">${!dv?'<span class="mu">Aparatın serverə qoşulub-qoşulmadığını yoxla.</span>':dv.er?`<span class="mu">${esc(dv.er)}</span>`:`<b style="color:var(--${dv.dev&&mins(dv.dev.t,dv.now)<5?'g':'r'})">${dv.dev?(mins(dv.dev.t,dv.now)<5?'Qoşuludur':'Əlaqə kəsilib'):'Hələ qoşulmayıb'}</b>${dv.dev?` <span class="mu">son əlaqə ${esc(dv.dev.t.slice(5,16))}</span>`:''}<br><span class="mu">Gələn vurma: ${+dv.total}</span>${dv.scans.slice(0,8).map(x=>`<div class="mu" style="margin-top:6px">${esc(x.t.slice(5,16))} · ${esc(x.name||x.pid)}</div>`).join('')}`}<br><button class="b" onclick="devGet()">Yoxla</button>${dv&&!dv.er&&(dv.log.length||dv.total)?'<button class="b x" onclick="devCopy()">Texniki məlumatı kopyala</button>':''}</div>`;
+function sis(){if(!can('a'))return sSig()+sPush()+sAcc()+sSyn();return `${sUsers()}${sDev()}<h2>Parametrlər</h2><div class="card">${can('a')?`<span class="mu">Fasilə müddəti (dəq)</span><input id="cb" type="number" value="${S.cfg.brkMin}"><span class="mu">Aylıq icazəli gəlməmə limiti</span><input id="cl" type="number" value="${S.cfg.limit}"><span class="mu">Mətbəx yer sayı</span><input id="ck" type="number" value="${S.cfg.kitchen||6}"><div class="g2" style="margin:0"><label class="mu">1–6-cı gün: gəliş<input id="cs" type="time" value="${S.cfg.start}"></label><label class="mu">çıxış<input id="cz" type="time" value="${S.cfg.end}"></label><label class="mu">Bazar: gəliş<input id="ss" type="time" value="${S.cfg.sS}"></label><label class="mu">çıxış<input id="sz" type="time" value="${S.cfg.sE}"></label></div>
  ${S.cfg.brks.map((k,i)=>`<span class="mu">${k[0]} saatı</span><input class="bt" type="time" value="${k[1]}">`).join('')}<button class="b" onclick="saveCfg()">Saxla</button>`:'<span class="mu">Yalnız administrator dəyişə bilər.</span>'}</div>
  <h2>Zibil qutusu</h2><div class="card">${S.trash.length?S.trash.slice(-30).reverse().map(x=>`<div class="mu" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0">${esc(E(x.rec.e).name)} · ${x.k} · ${x.rec.d} · silən ${esc(x.by)}${can('w')?`<button class="b x sm" onclick="restoreTrash('${x.id}')">Bərpa</button>`:''}</div>`).join(''):'<span class="mu">Silinmiş qeyd yoxdur.</span>'}</div>
  <h2>Avtomatik backup (son 7 gün)</h2><div class="card">${bkList.length?bkList.map(k=>`<div class="mu" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin:4px 0">${k.slice(3)}${can('a')?`<button class="b x sm" onclick="restoreAuto('${k}')">Bərpa et</button>`:''}</div>`).join(''):'<span class="mu">Hələ yoxdur. Hər gün ilk açılışda yaradılır.</span>'}</div>
@@ -417,7 +423,7 @@ function sis(){if(!can('a'))return sSig()+sPush()+sAcc()+sSyn();return `${sUsers
  <h2>Bulud sinxronizasiyası</h2><div class="card">${can('a')?`<input id="su" value="${esc(S.sync.url)}" placeholder="Server ünvanı (https://...workers.dev)"><input id="sk" type="password" value="${esc(S.sync.token)}" placeholder="Sinxron açarı"><button class="b" onclick="saveSync()">Yadda saxla</button><button class="b x" onclick="syncNow()">İndi sinxronla</button>${S.sync.size?`<p class="mu">Server bazası: ${Math.max(1,Math.round(S.sync.size/15000))}% dolub</p>`:''}`:'<span class="mu">Yalnız administrator dəyişə bilər.</span>'}<p class="mu">${esc(S.sync.status||'Qoşulmayıb')}</p></div>
  <h2>Backup</h2><div class="card"><button class="b" onclick="exp()">JSON ixrac</button>${can('a')?`<input type="file" id="imp" accept=".json" onchange="imp(this.files[0])">`:''}</div>
  <h2>Audit tarixçəsi</h2>${S.audit.slice(-40).reverse().map(a=>`<div class="mu">${a.t} · ${esc(a.u)} · ${esc(a.act)} ${esc(a.det)}</div>`).join('')}`}
-async function saveCfg(){if(!can('a'))return alert('Bunu yalnız administrator edə bilər.');const o={...S.cfg};S.cfg.brkMin=+$('#cb').value||20;S.cfg.limit=+$('#cl').value||4;S.cfg.start=$('#cs').value;S.cfg.end=$('#cz').value||'18:00';S.cfg.at=bk();S.cfg.kitchen=+$('#ck').value||6;document.querySelectorAll('.bt').forEach((x,i)=>S.cfg.brks[i][1]=x.value);log('Parametrlər dəyişdi',JSON.stringify(o)+' → '+JSON.stringify(S.cfg));await commit()}
+async function saveCfg(){if(!can('a'))return alert('Bunu yalnız administrator edə bilər.');const o={...S.cfg};S.cfg.brkMin=+$('#cb').value||20;S.cfg.limit=+$('#cl').value||4;S.cfg.start=$('#cs').value||'08:00';S.cfg.end=$('#cz').value||'19:00';S.cfg.sS=$('#ss').value||'09:00';S.cfg.sE=$('#sz').value||'18:00';S.cfg.at=bk();S.cfg.kitchen=+$('#ck').value||6;document.querySelectorAll('.bt').forEach((x,i)=>S.cfg.brks[i][1]=x.value);log('Parametrlər dəyişdi',JSON.stringify(o)+' → '+JSON.stringify(S.cfg));await commit()}
 function exp(){if(!can('a'))return alert('Bunu yalnız administrator edə bilər.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(strip())],{type:'application/json'}));a.download='staffos-backup-'+today()+'.json';a.click();S.lastExport=today();log('Backup ixrac','');save()}
 async function imp(f){if(!f||!can('a'))return;try{const d=JSON.parse(await f.text());if(!d.users||!d.emps||!d.att||!d.cfg)throw 0;d.rest=d.rest||[];d.trash=d.trash||[];d.sync=S.sync;if(!confirm('Cari məlumatlar bu faylla əvəz olunacaq. Davam edək?'))return;S=d;rebind();log('Backup bərpa',f.name);await commit()}catch(_){alert('Fayl düzgün STAFF OS backup deyil.')}}
 const KS=['emps','users','att','brk','lv','abs','rest','audit','trash'];let sto;
@@ -447,13 +453,13 @@ function merge(sv){const sn=S.sync.snap||{},gd=S.sync.arc&&sv.nz,gc=today().slic
  const ed=x=>x.e+'|'+x.d;S.att=dd(S.att,ed,x=>(x.auto?0:2)+(x.out?1:0));S.brk=dd(S.brk,x=>ed(x)+'|'+x.n,x=>x.end?1:0);S.abs=dd(S.abs,ed,()=>0);S.rest=dd(S.rest,ed,()=>0);
  S.audit.sort((a,b)=>a.t<b.t?-1:1);if((sv.cfg&&sv.cfg.at||'')>(S.cfg.at||''))S.cfg=sv.cfg;
  if(conf)log('Sinxron konflikt',conf+' qeyd iki cihazda dəyişib: bu cihazın versiyası saxlanıldı');
- closeOld();trim();rebind()}
+ fixCfg();closeOld();trim();rebind()}
 let syncing=0,again=0;
 async function syncNow(silent){if(syncing){again=1;return}const c=S.sync;if(!c.url||!c.token){if(!silent)alert('Server ünvanı və açar yazılmayıb.');return}
  const base=c.url.replace(/\/+$/,'')+'/api/state',H={Authorization:'Bearer '+c.token,'Content-Type':'application/json'};syncing=1;
  try{if(!silent)setSt('Sinxronlaşır...');
-  for(let i=0;i<4;i++){const g=await fetch(base,{headers:H});if(g.status===401)throw new Error('açar yanlışdır');if(!g.ok)throw new Error('server '+g.status);const j=await g.json();j.data=await unpack(j.data);
-   const b0=JSON.stringify(snapOf()),c0=JSON.stringify(S.cfg);if(j.data)merge(j.data);const ch=b0!==JSON.stringify(snapOf())||c0!==JSON.stringify(S.cfg),sn=snapOf(),ok=()=>{c.snap=sn;c.last=bk();c.status='Uğurlu · '+c.last};
+  for(let i=0;i<4;i++){const cl=c.ver&&c.snap&&c.cf===JSON.stringify(S.cfg)&&JSON.stringify(c.snap)===JSON.stringify(snapOf()),g=await fetch(base+(cl?'?v='+c.ver:''),{headers:H});if(g.status===401)throw new Error('açar yanlışdır');if(!g.ok)throw new Error('server '+g.status);const j=await g.json();if(j.same){const er=!(c.status||'').startsWith('Uğurlu');c.last=bk();c.status='Uğurlu · '+c.last;if(!silent||er){await save();softR()}return}j.data=await unpack(j.data);
+   const b0=JSON.stringify(snapOf()),c0=JSON.stringify(S.cfg);if(j.data)merge(j.data);const ch=b0!==JSON.stringify(snapOf())||c0!==JSON.stringify(S.cfg),sn=snapOf(),ok=()=>{c.snap=sn;c.cf=JSON.stringify(S.cfg);c.last=bk();c.status='Uğurlu · '+c.last};
    if(j.data&&same(j.data)){c.ver=j.ver;ok();await save();if(ch||!me||!silent||tab==='sis')softR();return}
    const pk=JSON.stringify(await pack()),body='{"ver":'+j.ver+',"data":'+pk+'}';c.size=pk.length;S.sync.arc=1;
    const p=await fetch(base,{method:'PUT',headers:H,body});
@@ -470,7 +476,7 @@ function notifs(){const N=[],due={},d=today(),now=bk(),nh=hm(now);
   if(b){const m=mins(b.s,now),lim=bm(e.id);if(m>lim)N.push([0,e.name+' fasilədən qayıtmayıb',S.cfg.brks[b.n][0]+' · '+(m-lim)+' dəq artıq (çıxış '+hm(b.s)+')'])}
   if(l){const m=mins(l.s,now);if(l.lim&&m>l.lim)N.push([0,e.name+' icazədən qayıtmayıb','Planlanan '+fmt(l.lim)+', indi '+fmt(m)+' ('+l.r+')']);else if(!l.lim&&m>180)N.push([1,e.name+' icazəsi açıq qalıb',fmt(m)+' ('+l.r+')'])}
   const a=absM(e.id,d.slice(0,7)).length;if(a>S.cfg.limit)N.push([1,e.name+' aylıq limiti aşıb',a+'/'+S.cfg.limit+' gün. Artıq '+(a-S.cfg.limit)+' gün üçün rəhbər qərarı lazımdır']);
-  const at=att(e.id);if(at&&!at.auto&&hm(at.in)>S.cfg.start&&!at.out)N.push([2,e.name+' bu gün gecikib','Giriş '+hm(at.in)+' (norma '+S.cfg.start+')']);
+  const at=att(e.id);if(at&&!at.auto&&hm(at.in)>ws(d)&&!at.out)N.push([2,e.name+' bu gün gecikib','Giriş '+hm(at.in)+' (norma '+ws(d)+')']);
   if(st(e)[0]==='in')S.cfg.brks.forEach((k,i)=>{const G=due[i]=due[i]||[];if(tm(k[1])<=tm(nh)&&tm(nh)-tm(k[1])<=60&&!S.brk.some(x=>x.e===e.id&&x.d===d&&x.n===i))G.push(e.name)})});
  bday(d).forEach(e=>N.push([2,'🎂 Bu gün '+e.name+' ad günüdür','Təbrik etməyi unutma']));bday(shift(d,1)).forEach(e=>N.push([2,'🎂 Sabah '+e.name+' ad günüdür','']));
  S.cfg.brks.forEach((k,i)=>{if(due[i]&&due[i].length)N.push([2,k[0]+' vaxtı çatıb: '+due[i].length+' nəfər hələ çıxmayıb',due[i].join(', ')])});

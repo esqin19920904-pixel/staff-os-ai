@@ -1,4 +1,4 @@
-// STAFF OS AI server (Cloudflare Worker + D1): sinxronizasiya + proqram bağlı olanda telefon bildirişi
+// STAFF OS AI server (Cloudflare Worker + D1): sinxronizasiya + telefon bildirişi + üz tanıma aparatı
 // Lazım: D1 binding adı "DB", secret "SYNC_TOKEN", Cron Trigger "* * * * *" (hər dəqiqə).
 // İstəyə bağlı: ALLOW_ORIGIN (məs. https://esqin19920904-pixel.github.io)
 
@@ -19,6 +19,8 @@ async function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS subs(endpoint TEXT PRIMARY KEY, data TEXT NOT NULL, created TEXT NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS sent(id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, ts INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS scans(id TEXT PRIMARY KEY, pid TEXT NOT NULL, name TEXT NOT NULL, t TEXT NOT NULL, st INTEGER, got TEXT NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS devlog(id INTEGER PRIMARY KEY AUTOINCREMENT, t TEXT NOT NULL, m TEXT NOT NULL, p TEXT NOT NULL, b TEXT NOT NULL)'),
   ]);
   ready = true;
 }
@@ -93,6 +95,63 @@ async function tick(env) {
   if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM sent WHERE ts<?').bind(Date.now() - 2 * 864e5).run();
 }
 
+// ---- Üz tanıma aparatı (UNV OET-231H, LAPI) ----
+const DEVICE = '210235C4SK3235000023'; // aparatın seriya nömrəsi: yalnız ondan gələn vurma qəbul edilir
+const bakuAt = (ms) => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Asia/Baku' });
+
+// uzun mətnləri (üz şəkillərini) atır: şəkil nə oxunur, nə saxlanılır
+function slim(s) {
+  const out = [];
+  let i = 0;
+  for (;;) {
+    const a = s.indexOf('"', i);
+    if (a < 0) { out.push(s.slice(i)); break; }
+    let b = s.indexOf('"', a + 1);
+    while (b > 0) {
+      let k = b - 1, n = 0;
+      while (s[k] === '\\') { n++; k--; }
+      if (n % 2 === 0) break;
+      b = s.indexOf('"', b + 1);
+    }
+    if (b < 0) { out.push(s.slice(i, a)); break; }
+    out.push(b - a > 400 ? s.slice(i, a) + '""' : s.slice(i, b + 1));
+    i = b + 1;
+  }
+  return out.join('');
+}
+
+async function device(req, env, path) {
+  const now = bakuNow(), beat = /heart|keepalive/i.test(path);
+  const reply = (data, code = 0) => new Response(JSON.stringify({
+    ResponseURL: path, Code: code, Data: data,
+    Response: { ResponseURL: path, CreatedID: -1, ResponseCode: code, SubResponseCode: 0, ResponseString: code ? 'Error' : 'Succeed', StatusCode: code, StatusString: code ? 'Error' : 'Succeed', Data: data },
+  }), { status: code ? 403 : 200, headers: { 'Content-Type': 'application/json' } });
+  if (+(req.headers.get('Content-Length') || 0) > 8e6) return reply(null, 1);
+  const raw = slim(await req.text());
+  let b = null;
+  try { b = JSON.parse(raw); } catch (_) {}
+  const code = String((b && (b.DeviceCode || b.DeviceID || b.SerialNumber)) || '');
+  if (!beat || !code) {
+    await env.DB.prepare('INSERT INTO devlog(t,m,p,b) VALUES(?,?,?,?)').bind(now, req.method, path.slice(0, 200), raw.slice(0, 3000)).run();
+    await env.DB.prepare('DELETE FROM devlog WHERE id<=(SELECT MAX(id) FROM devlog)-20').run();
+  }
+  if (code && code !== DEVICE) return reply(null, 1);
+  if (code) await env.DB.prepare("INSERT INTO kv(k,v) VALUES('dev',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify({ t: now, p: path })).run();
+  if (beat) return reply({ Time: now });
+  if (code && Array.isArray(b.LibMatInfoList)) {
+    const f = (b.FaceInfoList || [])[0] || (b.CardInfoList || [])[0] || {};
+    let ts = +(f.Timestamp || b.Timestamp || 0);
+    if (ts > 1e12) ts = Math.floor(ts / 1000);
+    const t = ts > 1e9 ? bakuAt(ts * 1000) : now;
+    for (const m of b.LibMatInfoList) {
+      const p = m.MatchPersonInfo || {}, name = String(p.PersonName || '').trim(), pid = String(m.MatchPersonID || p.PersonCode || '');
+      if (!name && (!pid || pid === '0')) continue;
+      await env.DB.prepare('INSERT OR IGNORE INTO scans(id,pid,name,t,st,got) VALUES(?,?,?,?,?,?)').bind((pid || name) + '_' + t, pid, name, t, m.MatchStatus == null ? null : +m.MatchStatus, now).run();
+    }
+  }
+  return reply({ RecordID: (b && b.Seq) || 0, Time: now });
+}
+
 export default {
   async scheduled(_ev, env, ctx) {
     ctx.waitUntil(tick(env));
@@ -106,7 +165,12 @@ export default {
     };
     const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    const path = new URL(req.url).pathname;
+    const url = new URL(req.url), path = url.pathname;
+    if (path.toUpperCase().startsWith('/LAPI/')) {
+      if (!env.DB) return j({ error: 'D1 binding (DB) yoxdur' }, 500);
+      await init(env);
+      return device(req, env, path);
+    }
     if (!path.startsWith('/api/')) return j({ error: 'not found' }, 404);
     if (!env.SYNC_TOKEN || !eq(req.headers.get('Authorization') || '', 'Bearer ' + env.SYNC_TOKEN)) return j({ error: 'unauthorized' }, 401);
     if (!env.DB) return j({ error: 'D1 binding (DB) yoxdur' }, 500);
@@ -114,6 +178,12 @@ export default {
 
     if (path === '/api/state') {
       if (req.method === 'GET') {
+        // telefon öz versiyasını deyir: dəyişiklik yoxdursa, baza göndərilmir
+        const v = +(url.searchParams.get('v') || 0);
+        if (v) {
+          const cur = await env.DB.prepare('SELECT ver FROM store WHERE id=1').first();
+          if (cur && cur.ver === v) return j({ ver: v, same: true });
+        }
         const row = await env.DB.prepare('SELECT ver,data FROM store WHERE id=1').first();
         return j(row ? { ver: row.ver, data: JSON.parse(row.data) } : { ver: 0, data: null });
       }
@@ -131,6 +201,14 @@ export default {
         return j({ ver: b.ver + 1 });
       }
       return j({ error: 'method' }, 405);
+    }
+
+    if (path === '/api/dev' && req.method === 'GET') {
+      const dev = await env.DB.prepare("SELECT v FROM kv WHERE k='dev'").first();
+      const n = await env.DB.prepare('SELECT COUNT(*) n FROM scans').first();
+      const scans = (await env.DB.prepare('SELECT pid,name,t,st,got FROM scans ORDER BY t DESC LIMIT 30').all()).results;
+      const log = (await env.DB.prepare('SELECT t,m,p,b FROM devlog ORDER BY id DESC LIMIT 6').all()).results;
+      return j({ now: bakuNow(), dev: dev ? JSON.parse(dev.v) : null, total: n.n, scans, log });
     }
 
     if (path === '/api/push/key' && req.method === 'GET') return j({ key: (await vapid(env)).pub });
