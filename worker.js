@@ -241,20 +241,28 @@ function slim(s) {
   return out.join('');
 }
 
+async function note(env, t, m, p, b) {
+  await env.DB.prepare('INSERT INTO devlog(t,m,p,b) VALUES(?,?,?,?)').bind(t, m, p.slice(0, 200), b.slice(0, 1500)).run();
+  await env.DB.prepare('DELETE FROM devlog WHERE id<=(SELECT MAX(id) FROM devlog)-20').run();
+}
+
 async function device(req, env, path) {
   const now = bakuNow(), beat = /heart|keepalive/i.test(path);
-  const reply = (data, code = 0) => new Response(JSON.stringify({
-    ResponseURL: path, Code: code, Data: data,
-    Response: { ResponseURL: path, CreatedID: -1, ResponseCode: code, SubResponseCode: 0, ResponseString: code ? 'Error' : 'Succeed', StatusCode: code, StatusString: code ? 'Error' : 'Succeed', Data: data },
-  }), { status: code ? 403 : 200, headers: { 'Content-Type': 'application/json' } });
+  // cavabın forması UNV-nin rəsmi sənədindəki kimidir, aparat başqa cür cavabı saymır
+  const reply = (data, code = 0) => {
+    const o = beat
+      ? { ResponseURL: path, Code: code, Data: data }
+      : { Response: { ResponseURL: '/LAPI/V1.0/PACS/Controller/Event/Notifications', StatusCode: code, StatusString: code ? 'Error' : 'Succeed', Data: data } };
+    const body = new TextEncoder().encode(JSON.stringify(o));
+    return new Response(body, { status: code ? 403 : 200, headers: { 'Content-Type': 'application/json', 'Content-Length': String(body.length) } });
+  };
   if (+(req.headers.get('Content-Length') || 0) > 8e6) return reply(null, 1);
   const raw = slim(await req.text());
   let b = null;
   try { b = JSON.parse(raw); } catch (_) {}
   const code = String((b && (b.DeviceCode || b.DeviceID || b.SerialNumber)) || '');
   if (!code || (!beat && !(b && b.LibMatInfoList))) {
-    await env.DB.prepare('INSERT INTO devlog(t,m,p,b) VALUES(?,?,?,?)').bind(now, req.method, path.slice(0, 200), raw.slice(0, 3000)).run();
-    await env.DB.prepare('DELETE FROM devlog WHERE id<=(SELECT MAX(id) FROM devlog)-20').run();
+    await note(env, now, req.method, path, raw);
   }
   if (code && code !== DEVICE) return reply(null, 1);
   // aparat ilk dəfə hansı internet provayderindən gəlibsə, sonra yalnız oradan qəbul edilir
@@ -274,7 +282,8 @@ async function device(req, env, path) {
     for (const m of b.LibMatInfoList) {
       const p = m.MatchPersonInfo || {}, name = String(p.PersonName || '').trim(), pid = String(m.MatchPersonID || p.PersonCode || '');
       if (!name && (!pid || pid === '0')) continue;
-      await env.DB.prepare('INSERT OR IGNORE INTO scans(id,pid,name,t,st,got) VALUES(?,?,?,?,?,?)').bind((pid || name) + '_' + t, pid, name, t, m.MatchStatus == null ? null : +m.MatchStatus, now).run();
+      const ins = await env.DB.prepare('INSERT OR IGNORE INTO scans(id,pid,name,t,st,got) VALUES(?,?,?,?,?,?)').bind((pid || name) + '_' + t, pid, name, t, m.MatchStatus == null ? null : +m.MatchStatus, now).run();
+      if (!ins.meta.changes) await note(env, now, 'TƏKRAR', path, 'Seq ' + b.Seq + ' tip ' + b.NotificationType + ' ' + name + ' ' + t);
     }
     try { await work(env, false); } catch (_) {} // alınmasa, 1 dəqiqədən sonra yenə yoxlanır
   }
@@ -300,7 +309,10 @@ export default {
       await init(env);
       return device(req, env, path);
     }
-    if (!path.startsWith('/api/')) return j({ error: 'not found' }, 404);
+    if (!path.startsWith('/api/')) {
+      if (env.DB && url.port === '8080') { await init(env); await note(env, bakuNow(), req.method, path, 'tanınmayan ünvan'); }
+      return j({ error: 'not found' }, 404);
+    }
     if (!env.SYNC_TOKEN || !eq(req.headers.get('Authorization') || '', 'Bearer ' + env.SYNC_TOKEN)) return j({ error: 'unauthorized' }, 401);
     if (!env.DB) return j({ error: 'D1 binding (DB) yoxdur' }, 500);
     await init(env);
@@ -343,7 +355,7 @@ export default {
       const scans = (await env.DB.prepare('SELECT pid,name,t,st,got FROM scans ORDER BY t DESC LIMIT 30').all()).results;
       const log = (await env.DB.prepare('SELECT t,m,p,b FROM devlog ORDER BY id DESC LIMIT 6').all()).results;
       const people = (await env.DB.prepare('SELECT pid, MAX(name) name, MAX(t) t, COUNT(*) n FROM scans WHERE st IS NULL OR st=1 GROUP BY pid ORDER BY name').all()).results;
-      return j({ v: 2, bad: await getK(env, 'dev_bad'), people, now: bakuNow(), dev: dev ? JSON.parse(dev.v) : null, total: n.n, scans, log });
+      return j({ v: 3, bad: await getK(env, 'dev_bad'), people, now: bakuNow(), dev: dev ? JSON.parse(dev.v) : null, total: n.n, scans, log });
     }
 
     if (path === '/api/push/key' && req.method === 'GET') return j({ key: (await vapid(env)).pub });
