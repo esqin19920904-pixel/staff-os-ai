@@ -144,7 +144,7 @@ function applyDay(S, emp, d, raw, over) {
 // yeni vurmaları bazaya yazır; over=true olanda günü bağlayır
 async function work(env, over) {
   const d0 = bakuNow().slice(0, 10);
-  const fresh = (await env.DB.prepare('SELECT DISTINCT pid, substr(t,1,10) d FROM scans WHERE done=0 AND (st IS NULL OR st=1) AND t>=?').bind(new Date(P(d0 + ' 00:00:00') - 3 * 864e5).toISOString().slice(0, 10)).all()).results;
+  const fresh = (await env.DB.prepare('SELECT DISTINCT pid, substr(t,1,10) d FROM scans WHERE done=0 AND (st IS NULL OR st=1) AND t>=?').bind(new Date(P(d0 + ' 00:00:00') - 14 * 864e5).toISOString().slice(0, 10)).all()).results;
   if (!fresh.length && !over) return null;
   for (let k = 0; k < 4; k++) {
     const row = await env.DB.prepare('SELECT ver,data FROM store WHERE id=1').first();
@@ -191,23 +191,41 @@ async function tick(env) {
   let fresh = 0;
   for (const a of overdue(S)) fresh += (await tell(env, a.id, a.title, a.body)) ? 1 : 0;
   if (S.cfg && S.cfg.z && d >= S.cfg.z) {
-    const st = tm(ws(S.cfg, d)), en = tm(we(S.cfg, d)), has = (K, e) => (S[K] || []).some((x) => x.e === e && x.d === d);
+    // günün qeydi: bağlı gün və ya aparatın gec açılması; güzəşt telefondakı qayda ilə eynidir
+    const rec = (S.days || []).find((x) => x.d === d) || {}, base = ws(S.cfg, d), gr = S.cfg.fv ? +S.cfg.gr || 0 : 5;
+    const st = tm(rec.k === 'late' && rec.t > base ? rec.t : base), en = tm(we(S.cfg, d)), has = (K, e) => (S[K] || []).some((x) => x.e === e && x.d === d);
     const E = (id) => (S.emps.find((e) => e.id === id) || { name: '?' }).name;
     const on = S.emps.filter((e) => e.on !== false && e.z && !has('rest', e.id) && !has('abs', e.id));
-    const came = S.att.some((x) => x.d === d && x.z);
-    if (came && m >= st + 15 && m < st + 60 && (await getK(env, 'late')) !== d) {
+    const came = S.att.some((x) => x.d === d && x.z), off = rec.k === 'off';
+    const first = S.att.filter((x) => x.d === d && x.z && !x.auto && x.in).map((x) => hm(x.in)).sort()[0];
+    const ask = !rec.k && first && first > base, from = Math.max(st, ask ? tm(first) : 0);
+    if (!off && came && m >= from + 15 && m < from + 60 && (await getK(env, 'late')) !== d) {
       await setK(env, 'late', d);
       const L = on.filter((e) => !has('att', e.id)).map((e) => e.name);
       if (L.length) fresh += (await tell(env, 'late' + d, 'Hələ gəlməyib: ' + L.length + ' nəfər', L.join(', '))) ? 1 : 0;
     }
+    // aparat bu gün heç danışmayıb
+    if (!off && on.length && m >= tm(base) + 30 && m < tm(base) + 180 && (await getK(env, 'mute')) !== d) {
+      const dv = await getK(env, 'dev');
+      if (!dv || JSON.parse(dv).t.slice(0, 10) < d) {
+        await setK(env, 'mute', d);
+        fresh += (await tell(env, 'mute' + d, 'Üz aparatı bu gün susur', 'Hələ heç bir vurma gəlməyib. İşığını və interneti yoxla.')) ? 1 : 0;
+      }
+    }
+    // axşam aparat sönə bilir, çatmayan çıxışlar səhər gəlir: dünənin siyahısı ona görə səhər göndərilir
+    if (m >= tm(base) + 60 && m < tm(base) + 300 && (await getK(env, 'eve')) !== d) {
+      await setK(env, 'eve', d);
+      const y = new Date(P(d + ' 00:00:00') - 864e5).toISOString().slice(0, 10), U = S.att.filter((x) => x.d === y && x.mo).map((x) => E(x.e));
+      if (U.length) fresh += (await tell(env, 'eve' + d, 'Dünən çıxanda vurmayıb: ' + U.length + ' nəfər', U.join(', '))) ? 1 : 0;
+    }
     if (came && m >= en + 120 && (await getK(env, 'fin')) !== d) {
       S = (await work(env, true)) || S;
       await setK(env, 'fin', d);
-      const A = S.att.filter((x) => x.d === d), g = S.cfg.gr || 0;
-      const lt = A.filter((x) => !x.auto && tm(hm(x.in)) - st > g).map((x) => E(x.e) + ' +' + (tm(hm(x.in)) - st) + ' dəq');
+      const A = S.att.filter((x) => x.d === d), late = (x) => tm(hm(x.in)) - st;
+      const lt = off || ask ? [] : A.filter((x) => !x.auto && late(x) > gr).map((x) => E(x.e) + ' +' + late(x) + ' dəq');
       const lv = S.lv.filter((x) => x.d === d && x.end && !x.x).map((x) => E(x.e) + ' ' + fmt(Math.round((P(x.end) - P(x.s)) / 6e4)));
-      const no = on.filter((e) => !has('att', e.id)).map((e) => e.name), un = A.filter((x) => x.mi || x.mo).map((x) => E(x.e));
-      const B = [lt.length && 'Gecikən: ' + lt.join(', '), lv.length && 'İcazə: ' + lv.join(', '), no.length && 'Gəlməyib: ' + no.join(', '), un.length && 'Vurmayıb: ' + un.join(', ')].filter(Boolean);
+      const no = off ? [] : on.filter((e) => !has('att', e.id)).map((e) => e.name), un = A.filter((x) => x.mi).map((x) => E(x.e));
+      const B = [ask && 'Aparat gec açılıb? İlk vurma ' + first + ', proqramda cavab ver', lt.length && 'Gecikən: ' + lt.join(', '), lv.length && 'İcazə: ' + lv.join(', '), no.length && 'Gəlməyib: ' + no.join(', '), un.length && 'Səhər vurmayıb: ' + un.join(', ')].filter(Boolean);
       fresh += (await tell(env, 'fin' + d, 'Günün yekunu', B.join('. ') || 'Hamı vaxtında gəlib.')) ? 1 : 0;
     }
   }
@@ -355,7 +373,7 @@ export default {
       const scans = (await env.DB.prepare('SELECT pid,name,t,st,got FROM scans ORDER BY t DESC LIMIT 30').all()).results;
       const log = (await env.DB.prepare('SELECT t,m,p,b FROM devlog ORDER BY id DESC LIMIT 6').all()).results;
       const people = (await env.DB.prepare('SELECT pid, MAX(name) name, MAX(t) t, COUNT(*) n FROM scans WHERE st IS NULL OR st=1 GROUP BY pid ORDER BY name').all()).results;
-      return j({ v: 3, bad: await getK(env, 'dev_bad'), people, now: bakuNow(), dev: dev ? JSON.parse(dev.v) : null, total: n.n, scans, log });
+      return j({ v: 4, bad: await getK(env, 'dev_bad'), people, now: bakuNow(), dev: dev ? JSON.parse(dev.v) : null, total: n.n, scans, log });
     }
 
     if (path === '/api/push/key' && req.method === 'GET') return j({ key: (await vapid(env)).pub });
