@@ -641,12 +641,19 @@ function lockCheck(){const m=(S&&S.sync&&S.sync.lockMin)||0;if(!me||!m||S.sync.n
 const pad=x=>String(x).padStart(2,'0');
 function setAgo(n,b){const i=$('#mt');if(!i)return;if(b)document.querySelectorAll('#ago .b').forEach(x=>x.classList.toggle('x',x!==b));if(!n){i.value=mtv='';return}const d=new Date(P(bk()).getTime()-n*6e4);i.value=mtv=pad(d.getHours())+':'+pad(d.getMinutes())}
 let alerted={};
-function beep(){try{const c=new AudioContext();[0,.4,.8].forEach(t=>{const o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start(c.currentTime+t);o.stop(c.currentTime+t+.25)})}catch(_){}}
+let AC;
+function actx(){try{AC=AC||new AudioContext();if(AC.state==='suspended')AC.resume()}catch(_){}return AC}
+document.addEventListener('pointerdown',actx);
+function beep(){try{const c=actx(),out=c.createDynamicsCompressor();out.connect(c.destination);
+ for(let r=0;r<4;r++)[1047,1319,1568,2093].forEach((f,i)=>{const t=c.currentTime+.05+r*1.3+i*.17;
+  [[f,'triangle',.9],[f*2,'sine',.35]].forEach(([hz,type,v])=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=hz;
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.6);
+   o.connect(g);g.connect(out);o.start(t);o.stop(t+.62)})})}catch(_){}}
 const gone=(id,e,k)=>!(k==='be'?S.brk:S.lv).some(x=>x.id===id&&!x.end);
 function popDone(b,t,e){const r=b.closest('.pr'),o=b.closest('.ov');r.remove();if(!o.querySelector('.pr'))o.remove();if(t==='be'?openB(e):openL(e))doAct(t,e,null,{now:1})}
 function showPop(t,b,a){if(a){let o=$('.ov.pop');if(!o||!o.querySelector){o=document.createElement('div');o.className='ov pop';o.style.zIndex=50;o.innerHTML='<div class="mod" style="border-color:var(--r)"><div style="text-align:center;font-weight:700;font-size:19px;margin-bottom:8px">Vaxt bitdi</div><div class="pl"></div><button class="b x" style="width:100%" onclick="this.closest(\'.ov\').remove()">Aydındır</button></div>';document.body.appendChild(o)}
  const l=o.querySelector&&o.querySelector('.pl');if(l)l.insertAdjacentHTML('beforeend',`<div class="row pr" data-id="${a.id}" data-k="${a.t}"><div class="gx"><b>${esc(E(a.e).name)}</b><br><span class="mu">${esc(b)}</span></div>${can('w')?`<button class="b sm" style="margin:0" onclick="popDone(this,'${a.t}','${a.e}')">Qayıtdı</button>`:''}</div>`);return}const o=document.createElement('div');o.className='ov';o.style.zIndex=50;o.innerHTML=`<div class="mod" style="border-color:var(--r);text-align:center"><div style="font-size:42px">⏰</div><b style="font-size:19px">${esc(t)}</b><p class="mu">${esc(b)}</p><button class="b" style="width:100%" onclick="this.closest('.ov').remove()">Aydındır</button></div>`;document.body.appendChild(o)}
-function sysNotify(t,b){try{if(window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,vibrate:[300,100,300],tag:t}))}catch(_){}}
+function sysNotify(t,b){try{if(window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,vibrate:[500,200,500,200,500],tag:t,renotify:true,requireInteraction:true,silent:false}))}catch(_){}}
 function alertOnce(id,t,b,a){if(alerted[id])return;alerted[id]=1;beep();try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(_){}showPop(t,b,a);sysNotify(t,b)}
 function checkAlerts(){const n=P(bk()),d=today();
  S.brk.filter(b=>!b.end&&b.d===d).forEach(b=>{if(n-P(b.s)>=bm(b.e,b.n)*6e4)alertOnce(b.id,E(b.e).name+': '+S.cfg.brks[b.n][0]+' fasiləsi bitdi','Çıxış '+hm(b.s)+', norma '+bm(b.e,b.n)+' dəq.',{id:b.id,e:b.e,t:'be'})});
