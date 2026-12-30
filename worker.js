@@ -70,10 +70,10 @@ const fmt = (m) => (m >= 60 ? Math.floor(m / 60) + ' saat ' + (m % 60 ? (m % 60)
 function overdue(S) {
   const now = bakuNow(), d = now.slice(0, 10), n = P(now), out = [];
   const E = (id) => (S.emps || []).find((e) => e.id === id) || { name: '?' };
-  const bm = (id) => E(id).bm || (S.cfg && S.cfg.brkMin) || 20;
+  const bm = (id, n) => E(id).bm || +((S.cfg && S.cfg.brks && S.cfg.brks[n]) || [])[2] || [10, 20, 10][n] || (S.cfg && S.cfg.brkMin) || 20;
   (S.brk || []).filter((b) => !b.end && b.d === d).forEach((b) => {
-    if (n - P(b.s) >= bm(b.e) * 6e4)
-      out.push({ id: b.id, title: E(b.e).name + ': ' + ((S.cfg.brks[b.n] || ['Fasilə'])[0]) + ' fasiləsi bitdi', body: 'Çıxış ' + hm(b.s) + ', norma ' + bm(b.e) + ' dəq. Qayıtmalıdır.' });
+    if (n - P(b.s) >= bm(b.e, b.n) * 6e4)
+      out.push({ id: b.id, title: E(b.e).name + ': ' + ((S.cfg.brks[b.n] || ['Fasilə'])[0]) + ' fasiləsi bitdi', body: 'Çıxış ' + hm(b.s) + ', norma ' + bm(b.e, b.n) + ' dəq. Qayıtmalıdır.' });
   });
   (S.lv || []).filter((l) => !l.end && l.lim && l.d === d).forEach((l) => {
     if (n - P(l.s) >= l.lim * 6e4)
