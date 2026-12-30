@@ -75,7 +75,7 @@ td:first-child,th:first-child{position:sticky;left:0;background:var(--card)}
 </style></head><body>
 <div id="app"></div>
 <script>
-const VER='29.12.2026-4';
+const VER='30.12.2026-1';
 const $=s=>document.querySelector(s),A=$('#app');
 const bk=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Baku'}),today=()=>bk().slice(0,10),hm=t=>t?t.slice(11,16):'—';
 const P=t=>new Date(t.replace(' ','T'));
@@ -674,9 +674,11 @@ async function pushTest(){try{try{const g=await navigator.serviceWorker.ready;aw
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 addEventListener('online',()=>{me&&render();queueSync()});addEventListener('offline',()=>me&&render());
 const poll=()=>{if(S&&S.sync&&S.sync.token&&navigator.onLine&&document.visibilityState==='visible')syncNow(true)};setInterval(poll,10000);document.addEventListener('visibilitychange',poll);
-let updSeen=0;async function checkVer(){if(!me||!navigator.onLine||document.visibilityState!=='visible'||Date.now()-updSeen<6e5||$('.toast'))return;updSeen=Date.now();
- try{const t=await(await fetch('./index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER)toast('Proqramın yeni versiyası var',()=>location.reload(),'Yenilə',60000)}catch(_){updSeen=0}}
-setInterval(checkVer,60000);document.addEventListener('visibilitychange',checkVer);
+let updSeen=0;function updBar(){const b=document.createElement('button');b.id='upd';b.textContent='Yeni versiya var — YENİLƏ';b.onclick=()=>location.reload();
+ b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:99;padding:18px;border:0;border-radius:16px;background:#2ee6a6;color:#05301f;font:700 18px system-ui';document.body.appendChild(b)}
+async function checkVer(){if(!me||!navigator.onLine||document.visibilityState!=='visible'||Date.now()-updSeen<55e3||$('#upd'))return;updSeen=Date.now();
+ try{const t=await(await fetch('./index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER)updBar()}catch(_){updSeen=0}}
+setInterval(checkVer,60000);setTimeout(checkVer,5000);document.addEventListener('visibilitychange',checkVer);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
 init();
 </script></body></html>
