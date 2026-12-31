@@ -55,7 +55,10 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent;transition:tr
 .row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 12px;margin:6px 0;width:100%;color:var(--tx);text-align:left;font-size:15px}
 .row .gx{flex:1;min-width:0}.row .tm{font-size:15px;font-weight:700}
 .hs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:8px -14px;padding:0 14px}.hs::-webkit-scrollbar{display:none}.hs .b{flex:none;margin:0;white-space:nowrap}
-.tile{position:relative;overflow:hidden;border-width:1px;min-height:74px}.tile.act{border-width:2px}.tile .dt{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--g);margin-right:5px;vertical-align:1px}
+.tile{position:relative;overflow:hidden;border-width:1px;min-height:74px}.tile.act{border-width:2px}.tile.fy{background:rgba(255,201,77,.34);border:2px solid #ffc94d}
+.tile.fg{background:rgba(46,230,166,.30);border:2px solid var(--g)}
+.tile.fr{background:rgba(255,92,122,.34);border:2px solid var(--r)}
+.tile .dt{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--g);margin-right:5px;vertical-align:1px}
 .tile .bar{position:absolute;left:0;bottom:0;height:4px;width:100%;transform-origin:left;background:var(--g)}
 .ov.sh{align-items:flex-end;padding:0}.ov.sh .mod{max-width:560px;border-radius:22px 22px 0 0;border-width:1px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
 .ov.sh.new .mod{animation:up .22s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(60%)}}
@@ -75,7 +78,7 @@ td:first-child,th:first-child{position:sticky;left:0;background:var(--card)}
 </style></head><body>
 <div id="app"></div>
 <script>
-const VER='30.12.2026-3';
+const VER='30.12.2026-4';
 const $=s=>document.querySelector(s),A=$('#app');
 const bk=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Baku'}),today=()=>bk().slice(0,10),hm=t=>t?t.slice(11,16):'—';
 const P=t=>new Date(t.replace(' ','T'));
@@ -208,6 +211,10 @@ function acc(h){return h.split('<h2>').map((x,i)=>{if(!i)return x;const k=x.inde
 let ordM=0;
 const ordS=()=>S.emps.sort((a,b)=>(a.ord??1e6)-(b.ord??1e6));
 async function mvE(id,dir){if(!can('a'))return;ordS();const A=act(),i=A.findIndex(e=>e.id===id),j=i+dir;if(i<0||j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]];A.forEach((e,k)=>e.ord=k);await commit()}
+// fasilə rəngi: növbəti fasiləyə 30 dəq qalmış təmizlənir
+const phase=()=>{const n=tm(hm(bk()));let p=0;S.cfg.brks.forEach((k,i)=>{if(i&&n>=tm(k[1])-30)p=i});return p};
+const brC=e=>{const L=S.brk.filter(x=>x.e===e&&x.d===today()),p=Math.max(phase(),...L.map(x=>x.n)),b=L.find(x=>!x.end)||L.find(x=>x.n===p);if(!b)return '';return !b.end?'y':mins(b.s,b.end)>bm(e,b.n)?'r':'g'};
+let lastP=-1;setInterval(()=>{if(!me)return;const p=phase();if(lastP>=0&&p!==lastP)softR();lastP=p},30000);
 function render(){dcR();ordS();if(tab==='maas'&&!can('a'))tab='panel';if(!me){const o=$('.toast');if(o&&o.remove)o.remove();return loginView()}const nc=notifs().filter(x=>x[0]<2).length,ok=navigator.onLine&&!(S.sync.status||'').startsWith('Xəta');
  let h=`<header><div style="display:flex;align-items:center;gap:10px"><button class="hb" aria-label="Menyu" onclick="dr=1;render()">${ico('menu')}</button><h1>STAFF <b>OS</b> AI</h1></div><div style="display:flex;align-items:center;gap:12px"><span class="mu"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--${ok?'g':'o'});margin-right:6px"></i>${ok?esc(me.name):navigator.onLine?'sinxron yoxdur':'offline'}</span>${bell(nc)}</div></header><main>`;
  h+=({panel,isci,gelm,tq,hes:hesab,maas,bil,ai:aiView,sis:()=>'<h2>Sistem</h2>'+acc(sis())+'<p class="mu" style="text-align:center">Versiya '+VER+'</p>',prof:profil}[tab])();h+=`</main><nav>${NB('panel')}${NB('isci')}<button class="fab ${tab==='ai'?'on':''}" aria-label="AI" onclick="tab='ai';render()"><span>${ico('ai',28)}</span></button>${NB('gelm')}${NB('hes')}</nav>`;
@@ -230,7 +237,7 @@ function panel(){const L=act(),d=today();if(!L.length)return '<h2>Panel</h2><p c
  const vis=sts.filter(x=>(f==='all'||x[1][0]===f)&&x[0].name.toLowerCase().includes(ql));
  const tl=e=>{const b=openB(e.id),l=openL(e.id),a=att(e.id);if(b)return S.cfg.brks[b.n][0]+' '+hm(b.s)+'→'+addM(b.s,bm(b.e,b.n));if(l)return 'İcazə '+hm(l.s)+'→'+(l.lim?addM(l.s,l.lim):'?');if(a&&a.out)return 'Çıxıb '+hm(a.out);
   const lb=S.brk.filter(x=>x.e===e.id&&x.d===d&&x.end).pop();return !lb&&a&&lateA(a)?'Gecikib '+hm(a.in):lb?'Son: '+S.cfg.brks[lb.n][0]+' '+hm(lb.s)+'–'+hm(lb.end):''};
- const tileH=([e,s])=>{const b=openB(e.id),l=openL(e.id),o=b||l,lm=b?bm(e.id,b.n):l?l.lim:0,w=s[0]==='in';return `<div class="tile ${w?'':'act'}" role="button" tabindex="0" onkeydown="if(event.key==='Enter')pick('${e.id}')" style="${w?'':`border-color:var(--${s[2]})`}" onclick="pick('${e.id}')"><b>${esc(e.name)}</b><span style="color:var(--${w?'mu':s[2]})">${w?'<i class="dt"></i>':''}${s[1]}</span>${tl(e)?`<span class="mu">${esc(tl(e))}</span>`:''}${o&&lm?`<i class="bar pg" data-s="${o.s}" data-lim="${lm}"></i>`:''}</div>`};
+ const tileH=([e,s])=>{const b=openB(e.id),l=openL(e.id),o=b||l,lm=b?bm(e.id,b.n):l?l.lim:0,w=s[0]==='in';return `<div class="tile ${w?'':'act'} ${w||b?(brC(e.id)?'f'+brC(e.id):''):''}" role="button" tabindex="0" onkeydown="if(event.key==='Enter')pick('${e.id}')" style="${w?'':`border-color:var(--${s[2]})`}" onclick="pick('${e.id}')"><b>${esc(e.name)}</b><span style="color:var(--${w?'mu':s[2]})">${w?'<i class="dt"></i>':''}${s[1]}</span>${tl(e)?`<span class="mu">${esc(tl(e))}</span>`:''}${o&&lm?`<i class="bar pg" data-s="${o.s}" data-lim="${lm}"></i>`:''}</div>`};
  let tiles;if(!vis.length)tiles='<p class="mu">Uyğun işçi tapılmadı.</p>';
  else if(gb==='dep'){const g={};vis.forEach(x=>{const k=x[0].dep||'Şöbəsiz';(g[k]=g[k]||[]).push(x)});tiles=Object.keys(g).sort().map(k=>`<div class="mu" style="margin:12px 0 4px"><b>${esc(k)}</b> · ${g[k].length}</div><div class="tiles">${g[k].map(tileH).join('')}</div>`).join('')}
  else tiles=`<div class="tiles">${vis.map(tileH).join('')}</div>`;
