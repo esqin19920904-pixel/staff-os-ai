@@ -75,7 +75,7 @@ td:first-child,th:first-child{position:sticky;left:0;background:var(--card)}
 </style></head><body>
 <div id="app"></div>
 <script>
-const VER='30.12.2026-2';
+const VER='30.12.2026-3';
 const $=s=>document.querySelector(s),A=$('#app');
 const bk=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Baku'}),today=()=>bk().slice(0,10),hm=t=>t?t.slice(11,16):'—';
 const P=t=>new Date(t.replace(' ','T'));
@@ -205,7 +205,10 @@ const ico=(n,z=22)=>`<svg viewBox="0 0 24 24" width="${z}" height="${z}" fill="n
 const NB=id=>{const n=NAV.find(x=>x[0]===id);return `<button class="nb ${tab===id?'on':''}" aria-label="${n[1]}" onclick="tab='${id}';render()">${ico(id)}<span>${n[1]}</span></button>`};
 const bell=nc=>`<button class="hb" aria-label="Bildirişlər" onclick="tab='bil';render()">${ico('bil')}${nc?'<i class="bdg" style="font-style:normal">'+nc+'</i>':''}</button>`;
 function acc(h){return h.split('<h2>').map((x,i)=>{if(!i)return x;const k=x.indexOf('</h2>'),t=x.slice(0,k);return `<details class="ac" ${op[t]?'open':''} ontoggle="op['${t}']=this.open"><summary>${t}</summary>${x.slice(k+5)}</details>`}).join('')}
-function render(){dcR();if(tab==='maas'&&!can('a'))tab='panel';if(!me){const o=$('.toast');if(o&&o.remove)o.remove();return loginView()}const nc=notifs().filter(x=>x[0]<2).length,ok=navigator.onLine&&!(S.sync.status||'').startsWith('Xəta');
+let ordM=0;
+const ordS=()=>S.emps.sort((a,b)=>(a.ord??1e6)-(b.ord??1e6));
+async function mvE(id,dir){if(!can('a'))return;ordS();const A=act(),i=A.findIndex(e=>e.id===id),j=i+dir;if(i<0||j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]];A.forEach((e,k)=>e.ord=k);await commit()}
+function render(){dcR();ordS();if(tab==='maas'&&!can('a'))tab='panel';if(!me){const o=$('.toast');if(o&&o.remove)o.remove();return loginView()}const nc=notifs().filter(x=>x[0]<2).length,ok=navigator.onLine&&!(S.sync.status||'').startsWith('Xəta');
  let h=`<header><div style="display:flex;align-items:center;gap:10px"><button class="hb" aria-label="Menyu" onclick="dr=1;render()">${ico('menu')}</button><h1>STAFF <b>OS</b> AI</h1></div><div style="display:flex;align-items:center;gap:12px"><span class="mu"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--${ok?'g':'o'});margin-right:6px"></i>${ok?esc(me.name):navigator.onLine?'sinxron yoxdur':'offline'}</span>${bell(nc)}</div></header><main>`;
  h+=({panel,isci,gelm,tq,hes:hesab,maas,bil,ai:aiView,sis:()=>'<h2>Sistem</h2>'+acc(sis())+'<p class="mu" style="text-align:center">Versiya '+VER+'</p>',prof:profil}[tab])();h+=`</main><nav>${NB('panel')}${NB('isci')}<button class="fab ${tab==='ai'?'on':''}" aria-label="AI" onclick="tab='ai';render()"><span>${ico('ai',28)}</span></button>${NB('gelm')}${NB('hes')}</nav>`;
  if(dr)h+=`<div class="dov" onclick="dr=0;render()"><div class="dr" onclick="event.stopPropagation()"><div class="dt">STAFF <b>OS</b> AI</div>${NAV.filter(n=>n[0]!=='maas'||can('a')).map(n=>`<button class="${tab===n[0]?'on':''}" onclick="tab='${n[0]}';dr=0;render()">${ico(n[0],22)}${n[1]}${n[0]==='bil'&&nc?'<i class="bdg" style="font-style:normal">'+nc+'</i>':''}</button>`).join('')}${S.sync.noLogin?'':`<div style="border-top:1px solid var(--line);margin:10px 4px;padding-top:10px"><button onclick="dr=0;logout()" style="color:var(--r)">Çıx (${esc(me.name)})</button></div>`}</div></div>`;
@@ -260,7 +263,8 @@ function fld(p,e){e=e||{};return `<input id="${p}n" value="${esc(e.name)}" place
 function isci(){const x=editId&&S.emps.find(e=>e.id===editId);if(x&&can('a'))return `<h2>${esc(x.name)}</h2><div class="card">${fld('x',x)}<button class="b" onclick="saveEmp('${x.id}')">Yadda saxla</button><button class="b x" onclick="editId=null;render()">Ləğv et</button></div>`;
  if(nf&&can('a'))return `<h2>Yeni işçi</h2><div class="card">${fld('e')}<button class="b" onclick="addEmp()">İşçi əlavə et</button><button class="b x" onclick="nf=0;render()">Ləğv et</button></div>`;
  const row=e=>`<button class="row" onclick="openProf('${e.id}')" style="${e.on===false?'opacity:.55':''}">${avatar(e,42)}<span class="gx"><b>${esc(e.name)}</b> ${e.on===false?'<span class="tag">deaktiv</span>':''}<br><span class="mu">${esc([e.pos,e.dep,e.tel].filter(Boolean).join(' · ')||'məlumat yoxdur')}</span></span><span class="mu" style="font-size:22px">›</span></button>`;
- return `<div style="display:flex;justify-content:space-between;align-items:center"><h2>İşçilər · ${act().length}</h2>${can('a')?'<button class="b sm" onclick="nf=1;render()">+ Yeni işçi</button>':''}</div>${[...S.emps].sort((a,b)=>(a.on===false)-(b.on===false)).map(row).join('')||'<p class="mu">Hələ işçi yoxdur.</p>'}`}
+ if(ordM&&can('a')){const A=act();return `<h2>Sıranı dəyiş</h2><button class="b wide" onclick="ordM=0;render()">✓ Hazır</button>${A.map((e,i)=>`<div class="card" style="display:flex;align-items:center;gap:8px;padding:8px 12px;margin:6px 0"><b style="flex:1;min-width:0">${i+1}. ${esc(e.name)}</b><button class="b x sm" aria-label="Yuxarı" onclick="mvE('${e.id}',-1)" ${i?'':'disabled'}>▲</button><button class="b x sm" aria-label="Aşağı" onclick="mvE('${e.id}',1)" ${i<A.length-1?'':'disabled'}>▼</button></div>`).join('')}`}
+ return `<div style="display:flex;justify-content:space-between;align-items:center"><h2>İşçilər · ${act().length}</h2>${can('a')?'<button class="b sm" onclick="nf=1;render()">+ Yeni işçi</button>':''}</div>${can('a')&&act().length>1?'<button class="b x sm" onclick="ordM=1;render()">↕ Sıranı dəyiş</button>':''}${[...S.emps].sort((a,b)=>(a.on===false)-(b.on===false)).map(row).join('')||'<p class="mu">Hələ işçi yoxdur.</p>'}`}
 function editEmp(id){if(!can('a'))return alert('Bunu yalnız administrator edə bilər.');editId=id;sel=null;tab='isci';render()}
 async function editRec(k,id){if(!can('a'))return alert('Bunu yalnız administrator edə bilər.');const r=(k==='att'?S.att:k==='brk'?S.brk:S.lv).find(x=>x.id===id);if(!r)return;
  const s=k==='att'?'in':'s',en=k==='att'?'out':'end',ok=/^\d{2}:\d{2}$/;
